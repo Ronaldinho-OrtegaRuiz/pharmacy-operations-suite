@@ -1,14 +1,70 @@
 "use client";
 
 import type { ScheduleDay, ScheduleRange } from "@/lib/schedule";
+import { useRef, type PointerEvent } from "react";
 
-const WEEKDAY_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
+const WEEKDAY_NAMES = [
+  "Domingo",
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+] as const;
 
 function weekdayLabel(ymd: string): string {
   const [y, m, d] = ymd.split("-").map((x) => Number(x));
   if (!y || !m || !d) return ymd;
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return WEEKDAY_SHORT[wd] ?? "";
+  return WEEKDAY_NAMES[wd] ?? "";
+}
+
+/** Arrastrar con el mouse para desplazar horizontalmente (la barra está oculta). */
+function useDragScroll() {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(
+    null
+  );
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    const el = ref.current;
+    if (!el) return;
+    drag.current = { x: e.clientX, left: el.scrollLeft, moved: false };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    const d = drag.current;
+    if (!el || !d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 4) return;
+    if (!d.moved) {
+      d.moved = true;
+      el.setPointerCapture(e.pointerId);
+      el.style.cursor = "grabbing";
+    }
+    el.scrollLeft = d.left - dx;
+  };
+
+  const end = (e: PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (el && drag.current?.moved) {
+      el.releasePointerCapture(e.pointerId);
+      el.style.cursor = "";
+    }
+    drag.current = null;
+  };
+
+  return {
+    ref,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp: end,
+    onPointerCancel: end,
+  };
 }
 
 function dayNum(ymd: string): string {
@@ -52,6 +108,7 @@ export default function ScheduleStoreTable({
   const days = schedule?.days ?? [];
   const scheduleCount = schedule?.schedule_count ?? 0;
   const drogueriaId = schedule?.drogueria_id ?? 0;
+  const dragScroll = useDragScroll();
 
   const dayMap = new Map<string, ScheduleDay>(
     days.map((d) => [d.date, d])
@@ -102,7 +159,10 @@ export default function ScheduleStoreTable({
           Sin días en este rango.
         </p>
       ) : (
-        <div className="overflow-x-auto overscroll-x-contain">
+        <div
+          {...dragScroll}
+          className="overflow-x-auto overscroll-x-contain scrollbar-none select-none"
+        >
           <table className="w-max border-collapse">
             <thead>
               <tr>
