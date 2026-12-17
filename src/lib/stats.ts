@@ -3,6 +3,42 @@ import { fetchWithAuth, getApiBaseUrl } from "@/lib/api";
 export type ExtremeDay = { date: string; value: string } | null;
 export type ExtremeMonth = { month: number; value: string } | null;
 
+/** Persona del horario ligada a un turno o extra de caja. */
+export type SalesStaff = {
+  employee_id: number | null;
+  employee: string;
+};
+
+/** Turno de caja dentro del mejor/peor día (valor null = sin venta). */
+export type SalesDayShift = {
+  shift_no: number;
+  value: string | null;
+  employee_id: number | null;
+  employee: string;
+};
+
+/**
+ * Día extremo de ventas de caja. Incluye turnos y extras cuando el API los manda.
+ * Compatible con la forma vieja { date, value }.
+ */
+export type SalesExtremeDay = {
+  date: string;
+  value: string;
+  shifts: SalesDayShift[];
+  extra_t2: SalesStaff | null;
+  extra_t3: SalesStaff | null;
+} | null;
+
+/** Mejor/peor día de un turno concreto, con persona y extras. */
+export type SalesShiftDay = {
+  date: string;
+  value: string;
+  employee_id: number | null;
+  employee: string | null;
+  extra_t2: SalesStaff | null;
+  extra_t3: SalesStaff | null;
+} | null;
+
 export type VsPrevious = {
   payments_pct?: string | null;
   value_pct?: string | null;
@@ -99,8 +135,8 @@ export type ShiftKpi = {
   total: string;
   avg: string | null;
   filled_days: number;
-  best_day?: ExtremeDay;
-  worst_day?: ExtremeDay;
+  best_day?: SalesShiftDay;
+  worst_day?: SalesShiftDay;
   best_month?: ExtremeMonth;
   worst_month?: ExtremeMonth;
 };
@@ -108,11 +144,15 @@ export type ShiftKpi = {
 /** Acumulado del período (quién va ganando el mes/año). */
 export type ShiftExtreme = { shift_no: number; value: string } | null;
 
-/** Mejor/peor jornada de un turno en un día concreto (period=month). */
+/** Mejor/peor jornada de un turno en un día concreto. */
 export type ShiftDayExtreme = {
   shift_no: number;
   date: string;
   value: string;
+  employee_id: number | null;
+  employee: string | null;
+  extra_t2: SalesStaff | null;
+  extra_t3: SalesStaff | null;
 } | null;
 
 export type StatsCompare = {
@@ -179,6 +219,8 @@ export type YearEmployees = {
     worst_employee: EmployeeExtreme;
     best_employee_month: EmployeeMonthExtreme;
     worst_employee_month: EmployeeMonthExtreme;
+    best_employee_day?: EmployeeDayExtreme;
+    worst_employee_day?: EmployeeDayExtreme;
     by_employee: EmployeeKpi[];
   };
 };
@@ -210,8 +252,8 @@ export type MonthStats = {
     kpis: {
       total_value: string;
       avg_value_per_day: string;
-      min_day: ExtremeDay;
-      max_day: ExtremeDay;
+      min_day: SalesExtremeDay;
+      max_day: SalesExtremeDay;
       days_filled: number;
       days_empty: number;
       by_shift: ShiftKpi[];
@@ -261,8 +303,8 @@ export type YearStats = {
       by_shift: ShiftKpi[];
       best_shift?: ShiftExtreme;
       worst_shift?: ShiftExtreme;
-      best_day?: ExtremeDay;
-      worst_day?: ExtremeDay;
+      best_day?: SalesExtremeDay;
+      worst_day?: SalesExtremeDay;
       best_shift_day?: ShiftDayExtreme;
       worst_shift_day?: ShiftDayExtreme;
       vs_previous: VsPrevious;
@@ -376,6 +418,91 @@ function parseExtremeMonth(raw: unknown): ExtremeMonth {
   const value = asMoneyString(o.value);
   if (value == null) return null;
   return { month: o.month, value };
+}
+
+function asOptionalId(value: unknown): number | null {
+  if (value == null) return null;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function parseSalesStaff(raw: unknown): SalesStaff | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const employee =
+    typeof o.employee === "string" && o.employee.trim()
+      ? o.employee
+      : "NO_ASIGNADO";
+  return {
+    employee_id: asOptionalId(o.employee_id),
+    employee,
+  };
+}
+
+function parseSalesDayShift(raw: unknown): SalesDayShift | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.shift_no !== "number") return null;
+  const rawValue = "value" in o ? o.value : o.amount;
+  const value = rawValue == null ? null : asMoneyString(rawValue);
+  if (rawValue != null && value == null) return null;
+  const employee =
+    typeof o.employee === "string" && o.employee.trim()
+      ? o.employee
+      : "NO_ASIGNADO";
+  return {
+    shift_no: o.shift_no,
+    value,
+    employee_id: asOptionalId(o.employee_id),
+    employee,
+  };
+}
+
+/** Acepta { date, value } y la forma nueva con shifts/extras. */
+function parseSalesExtremeDay(raw: unknown): SalesExtremeDay {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.date !== "string") return null;
+  const value = asMoneyString(o.value);
+  if (value == null) return null;
+  const shifts = Array.isArray(o.shifts)
+    ? o.shifts
+        .map(parseSalesDayShift)
+        .filter((x): x is SalesDayShift => x != null)
+        .sort((a, b) => a.shift_no - b.shift_no)
+    : [];
+  return {
+    date: o.date,
+    value,
+    shifts,
+    extra_t2: parseSalesStaff(o.extra_t2),
+    extra_t3: parseSalesStaff(o.extra_t3),
+  };
+}
+
+function parseSalesShiftDay(raw: unknown): SalesShiftDay {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.date !== "string") return null;
+  const value = asMoneyString(o.value);
+  if (value == null) return null;
+  const employee =
+    typeof o.employee === "string" && o.employee.trim() ? o.employee : null;
+  return {
+    date: o.date,
+    value,
+    employee_id: asOptionalId(o.employee_id),
+    employee,
+    extra_t2: parseSalesStaff(o.extra_t2),
+    extra_t3: parseSalesStaff(o.extra_t3),
+  };
+}
+
+function firstSalesExtremeDay(...candidates: unknown[]): SalesExtremeDay {
+  for (const raw of candidates) {
+    const parsed = parseSalesExtremeDay(raw);
+    if (parsed) return parsed;
+  }
+  return null;
 }
 
 function parseVsPrevious(raw: unknown): VsPrevious {
@@ -674,7 +801,17 @@ function parseShiftDayExtreme(raw: unknown): ShiftDayExtreme {
   if (typeof o.shift_no !== "number" || typeof o.date !== "string") return null;
   const value = asMoneyString(o.value);
   if (value == null) return null;
-  return { shift_no: o.shift_no, date: o.date, value };
+  const employee =
+    typeof o.employee === "string" && o.employee.trim() ? o.employee : null;
+  return {
+    shift_no: o.shift_no,
+    date: o.date,
+    value,
+    employee_id: asOptionalId(o.employee_id),
+    employee,
+    extra_t2: parseSalesStaff(o.extra_t2),
+    extra_t3: parseSalesStaff(o.extra_t3),
+  };
 }
 
 function parseShiftKpi(raw: unknown): ShiftKpi | null {
@@ -690,8 +827,8 @@ function parseShiftKpi(raw: unknown): ShiftKpi | null {
     total,
     avg,
     filled_days: typeof o.filled_days === "number" ? o.filled_days : 0,
-    best_day: "best_day" in o ? parseExtremeDay(o.best_day) : undefined,
-    worst_day: "worst_day" in o ? parseExtremeDay(o.worst_day) : undefined,
+    best_day: "best_day" in o ? parseSalesShiftDay(o.best_day) : undefined,
+    worst_day: "worst_day" in o ? parseSalesShiftDay(o.worst_day) : undefined,
     best_month: "best_month" in o ? parseExtremeMonth(o.best_month) : undefined,
     worst_month:
       "worst_month" in o ? parseExtremeMonth(o.worst_month) : undefined,
@@ -827,6 +964,8 @@ function parseYearEmployees(raw: unknown): YearEmployees | null {
       worst_employee: parseEmployeeExtreme(k.worst_employee),
       best_employee_month: parseEmployeeMonthExtreme(k.best_employee_month),
       worst_employee_month: parseEmployeeMonthExtreme(k.worst_employee_month),
+      best_employee_day: parseEmployeeDayExtreme(k.best_employee_day),
+      worst_employee_day: parseEmployeeDayExtreme(k.worst_employee_day),
       by_employee,
     },
   };
@@ -973,8 +1112,8 @@ function parseMonthStats(raw: Record<string, unknown>): MonthStats | null {
       kpis: {
         total_value: salesTotal,
         avg_value_per_day: salesAvg,
-        min_day: parseExtremeDay(sk.min_day),
-        max_day: parseExtremeDay(sk.max_day),
+        min_day: firstSalesExtremeDay(sk.min_day, sk.worst_day),
+        max_day: firstSalesExtremeDay(sk.max_day, sk.best_day),
         days_filled: typeof sk.days_filled === "number" ? sk.days_filled : 0,
         days_empty: typeof sk.days_empty === "number" ? sk.days_empty : 0,
         by_shift,
@@ -1103,8 +1242,8 @@ function parseYearStats(raw: Record<string, unknown>): YearStats | null {
         by_shift,
         best_shift: parseShiftExtreme(sk.best_shift),
         worst_shift: parseShiftExtreme(sk.worst_shift),
-        best_day: parseExtremeDay(sk.best_day),
-        worst_day: parseExtremeDay(sk.worst_day),
+        best_day: firstSalesExtremeDay(sk.best_day, sk.max_day),
+        worst_day: firstSalesExtremeDay(sk.worst_day, sk.min_day),
         best_shift_day: parseShiftDayExtreme(sk.best_shift_day),
         worst_shift_day: parseShiftDayExtreme(sk.worst_shift_day),
         vs_previous: parseVsPrevious(sk.vs_previous),

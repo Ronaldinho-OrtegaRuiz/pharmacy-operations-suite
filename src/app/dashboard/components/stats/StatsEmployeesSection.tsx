@@ -1,51 +1,19 @@
 "use client";
 
-import { formatValorCOPTable } from "@/lib/money-format";
 import type {
   EmployeeDayExtreme,
   EmployeeExtreme,
+  EmployeeKpi,
   EmployeeMonthExtreme,
-  ExtremeDay,
-  ExtremeMonth,
   StatsResponse,
 } from "@/lib/stats";
-import type { ReactNode } from "react";
-
-const MONTH_NAMES_ES = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-] as const;
-
-function moneyFromApi(raw: string): string {
-  return formatValorCOPTable(raw);
-}
-
-function formatYmdShort(ymd: string): string {
-  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return ymd;
-  return `${m[3]}/${m[2]}`;
-}
-
-function formatExtremeDay(day: ExtremeDay): string {
-  if (!day) return "—";
-  return `${formatYmdShort(day.date)} (${moneyFromApi(day.value)})`;
-}
-
-function formatExtremeMonth(ex: ExtremeMonth): string {
-  if (!ex) return "—";
-  const name = MONTH_NAMES_ES[ex.month - 1] ?? `Mes ${ex.month}`;
-  return `${name} (${moneyFromApi(ex.value)})`;
-}
+import {
+  formatExtremeDay,
+  formatExtremeMonth,
+  formatYmdShort,
+  moneyFromApi,
+  MONTH_NAMES_ES,
+} from "./stats-format";
 
 function formatEmpExtreme(ex: EmployeeExtreme): string {
   if (!ex) return "—";
@@ -63,21 +31,50 @@ function formatEmpMonthExtreme(ex: EmployeeMonthExtreme): string {
   return `${ex.employee} · ${name} · ${moneyFromApi(ex.value)}`;
 }
 
-function KpiChip({ label, value }: { label: string; value: ReactNode }) {
+function MetricList({
+  items,
+}: {
+  items: { label: string; value: string | number }[];
+}) {
   return (
-    <div
-      className="rounded-xl border px-3 py-2 text-sm font-semibold"
-      style={{
-        borderColor: "var(--primary-200)",
-        backgroundColor:
-          "color-mix(in srgb, var(--primary-600) 12%, var(--background))",
-        color: "var(--foreground)",
-      }}
-    >
-      {label}{" "}
-      <span style={{ color: "var(--primary-600)" }}>{value}</span>
-    </div>
+    <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+      {items.map((item) => (
+        <div key={item.label} className="flex flex-col gap-0.5">
+          <dt
+            className="text-xs font-semibold"
+            style={{ color: "var(--primary-700)" }}
+          >
+            {item.label}
+          </dt>
+          <dd
+            className="text-sm font-bold"
+            style={{ color: "var(--foreground)" }}
+          >
+            {item.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
+}
+
+function employeeExtremes(e: EmployeeKpi, isMonth: boolean): string {
+  if (isMonth) {
+    const best = e.best_day ? `Mejor ${formatExtremeDay(e.best_day)}` : null;
+    const worst = e.worst_day ? `Peor ${formatExtremeDay(e.worst_day)}` : null;
+    return [best, worst].filter(Boolean).join(" · ") || "Sin extremos de día";
+  }
+  const best = e.best_month
+    ? `Mejor ${formatExtremeMonth(e.best_month)}`
+    : e.best_day
+      ? `Mejor ${formatExtremeDay(e.best_day)}`
+      : null;
+  const worst = e.worst_month
+    ? `Peor ${formatExtremeMonth(e.worst_month)}`
+    : e.worst_day
+      ? `Peor ${formatExtremeDay(e.worst_day)}`
+      : null;
+  return [best, worst].filter(Boolean).join(" · ") || "Sin extremos de mes";
 }
 
 type Props = {
@@ -85,114 +82,142 @@ type Props = {
   data: StatsResponse;
 };
 
-export default function StatsEmployeesSection({ periodTitle, data }: Props) {
+export default function StatsEmployeesSection({
+  periodTitle,
+  data,
+}: Props) {
   const emp = data.employees;
   if (!emp) {
     return (
-      <article
-        className="w-full rounded-2xl border p-5 shadow-sm"
-        style={{
-          borderColor: "var(--primary-200)",
-          backgroundColor:
-            "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
-        }}
-      >
-        <h2 className="text-lg font-bold" style={{ color: "var(--primary-700)" }}>
+      <div>
+        <h2 className="text-lg font-bold" style={{ color: "var(--primary-800)" }}>
           {periodTitle} — Empleados
         </h2>
         <p className="mt-2 text-sm" style={{ color: "var(--primary-700)" }}>
           Sin datos de empleados en este período (o sin horario asignado).
         </p>
-      </article>
+      </div>
     );
   }
 
   const k = emp.kpis;
   const isMonth = data.period === "month";
+  const dayBest = isMonth
+    ? data.employees && "best_employee_day" in data.employees.kpis
+      ? data.employees.kpis.best_employee_day
+      : null
+    : data.employees && "best_employee_day" in data.employees.kpis
+      ? data.employees.kpis.best_employee_day ?? null
+      : null;
+  const dayWorst = isMonth
+    ? data.employees && "worst_employee_day" in data.employees.kpis
+      ? data.employees.kpis.worst_employee_day
+      : null
+    : data.employees && "worst_employee_day" in data.employees.kpis
+      ? data.employees.kpis.worst_employee_day ?? null
+      : null;
+  const monthBest =
+    !isMonth && data.employees && "best_employee_month" in data.employees.kpis
+      ? data.employees.kpis.best_employee_month
+      : null;
+  const monthWorst =
+    !isMonth && data.employees && "worst_employee_month" in data.employees.kpis
+      ? data.employees.kpis.worst_employee_month
+      : null;
 
   return (
-    <article
-      className="w-full rounded-2xl border p-5 shadow-sm"
-      style={{
-        borderColor: "var(--primary-200)",
-        backgroundColor:
-          "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
-      }}
-    >
-      <h2 className="text-lg font-bold" style={{ color: "var(--primary-700)" }}>
-        {periodTitle} — Empleados
-      </h2>
-      <p className="mt-1 text-xs" style={{ color: "var(--primary-700)" }}>
-        Ventas de caja atribuidas por horario (droguería + fecha + turno).
-      </p>
-      <div className="mt-3 flex flex-wrap gap-3">
-        <KpiChip label="Turnos asignados:" value={k.assigned_shifts} />
-        <KpiChip label="Con venta:" value={k.covered_shifts} />
-        <KpiChip label="Total atribuido:" value={moneyFromApi(k.total_value)} />
-        <KpiChip
-          label="Mejor empleado:"
-          value={formatEmpExtreme(k.best_employee)}
-        />
-        <KpiChip
-          label="Peor empleado:"
-          value={formatEmpExtreme(k.worst_employee)}
-        />
-        {isMonth && data.employees ? (
-          <>
-            <KpiChip
-              label="Mejor jornada:"
-              value={formatEmpDayExtreme(data.employees.kpis.best_employee_day)}
-            />
-            <KpiChip
-              label="Peor jornada:"
-              value={formatEmpDayExtreme(data.employees.kpis.worst_employee_day)}
-            />
-          </>
-        ) : null}
-        {!isMonth && data.employees ? (
-          <>
-            <KpiChip
-              label="Mejor jornada (mes):"
-              value={formatEmpMonthExtreme(
-                data.employees.kpis.best_employee_month
-              )}
-            />
-            <KpiChip
-              label="Peor jornada (mes):"
-              value={formatEmpMonthExtreme(
-                data.employees.kpis.worst_employee_month
-              )}
-            />
-          </>
-        ) : null}
-        {k.by_employee.map((e) => (
-          <KpiChip
-            key={e.employee_id}
-            label={`${e.employee}:`}
-            value={`${moneyFromApi(e.total)}${
-              e.avg != null ? ` · prom. ${moneyFromApi(e.avg)}` : ""
-            }${
-              isMonth
-                ? `${
-                    e.best_day ? ` · mejor ${formatExtremeDay(e.best_day)}` : ""
-                  }${
-                    e.worst_day
-                      ? ` · peor ${formatExtremeDay(e.worst_day)}`
-                      : ""
-                  }`
-                : `${
-                    e.best_month
-                      ? ` · mejor ${formatExtremeMonth(e.best_month)}`
-                      : ""
-                  }${
-                    e.worst_month
-                      ? ` · peor ${formatExtremeMonth(e.worst_month)}`
-                      : ""
-                  }`
-            } · ${e.covered_shifts}/${e.assigned_shifts} turnos`}
+    <div className="flex flex-col gap-6">
+      <header>
+        <h2
+          className="text-lg font-bold"
+          style={{ color: "var(--primary-800)" }}
+        >
+          {periodTitle} — Empleados
+        </h2>
+        <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
+          Ventas de caja atribuidas por horario (droguería + fecha + turno).
+        </p>
+      </header>
+
+      <section className="border-t pt-6" style={{ borderColor: "var(--primary-200)" }}>
+        <h3 className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
+          Totales
+        </h3>
+        <div className="mt-3">
+          <MetricList
+            items={[
+              { label: "Turnos asignados", value: k.assigned_shifts },
+              { label: "Turnos con venta", value: k.covered_shifts },
+              { label: "Total atribuido", value: moneyFromApi(k.total_value) },
+              { label: "Mejor empleado", value: formatEmpExtreme(k.best_employee) },
+              { label: "Peor empleado", value: formatEmpExtreme(k.worst_employee) },
+              ...(dayBest || dayWorst
+                ? [
+                    {
+                      label: "Mejor jornada",
+                      value: formatEmpDayExtreme(dayBest ?? null),
+                    },
+                    {
+                      label: "Peor jornada",
+                      value: formatEmpDayExtreme(dayWorst ?? null),
+                    },
+                  ]
+                : []),
+              ...(monthBest || monthWorst
+                ? [
+                    {
+                      label: "Mejor jornada (mes)",
+                      value: formatEmpMonthExtreme(monthBest),
+                    },
+                    {
+                      label: "Peor jornada (mes)",
+                      value: formatEmpMonthExtreme(monthWorst),
+                    },
+                  ]
+                : []),
+            ]}
           />
-        ))}
-      </div>
-    </article>
+        </div>
+      </section>
+
+      <section className="mt-6 border-t pt-6" style={{ borderColor: "var(--primary-200)" }}>
+        <h3 className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
+          Por persona
+        </h3>
+        {k.by_employee.length === 0 ? (
+          <p className="mt-2 text-sm" style={{ color: "var(--primary-700)" }}>
+            Nadie tiene ventas atribuidas en este período.
+          </p>
+        ) : (
+          <ul className="mt-2 divide-y" style={{ borderColor: "var(--primary-200)" }}>
+            {k.by_employee.map((e) => (
+              <li
+                key={e.employee_id}
+                className="flex flex-col gap-1 py-3 first:pt-2 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold" style={{ color: "var(--foreground)" }}>
+                    {e.employee}
+                  </p>
+                  <p className="text-xs font-medium" style={{ color: "var(--primary-700)" }}>
+                    {e.covered_shifts}/{e.assigned_shifts} turnos con venta
+                    {e.avg != null ? ` · prom. ${moneyFromApi(e.avg)}` : ""}
+                  </p>
+                  <p className="text-xs font-medium" style={{ color: "var(--primary-700)" }}>
+                    {employeeExtremes(e, isMonth)}
+                  </p>
+                </div>
+                <p
+                  className="shrink-0 text-sm font-bold tabular-nums"
+                  style={{ color: "var(--primary-600)" }}
+                >
+                  {moneyFromApi(e.total)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
