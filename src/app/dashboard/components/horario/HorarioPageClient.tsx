@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import { useToast } from "@/components/ToastProvider";
 import { getAuthUsername, removeToken } from "@/lib/auth-storage";
 import {
@@ -791,47 +792,53 @@ export default function HorarioPageClient() {
         </div>
       ) : null}
 
-      <div ref={scrollRef} className="mt-6 flex flex-col gap-5">
-        <ScheduleStoreTable
-          title="Drogueria Ricky"
-          schedule={ricky}
-          todayYmd={today}
-          editable={isAdmin}
-          dirtyKeys={dirtyKeys}
-          onAssign={(date, shift, empId) =>
-            onAssign(DROGUERIA_RICKY_ID, date, shift, empId)
-          }
-          onClear={(date, shift) =>
-            onClear(DROGUERIA_RICKY_ID, date, shift)
-          }
-          onAssignExtra={(date, extraType, empId) =>
-            onAssignExtra(DROGUERIA_RICKY_ID, date, extraType, empId)
-          }
-          onClearExtra={(date, extraType) =>
-            onClearExtra(DROGUERIA_RICKY_ID, date, extraType)
-          }
-        />
-        <ScheduleStoreTable
-          title="Drogueria Yessi 24H"
-          schedule={yessi}
-          todayYmd={today}
-          editable={isAdmin}
-          showExtra
-          dirtyKeys={dirtyKeys}
-          onAssign={(date, shift, empId) =>
-            onAssign(DROGUERIA_YESSI_ID, date, shift, empId)
-          }
-          onClear={(date, shift) =>
-            onClear(DROGUERIA_YESSI_ID, date, shift)
-          }
-          onAssignExtra={(date, extraType, empId) =>
-            onAssignExtra(DROGUERIA_YESSI_ID, date, extraType, empId)
-          }
-          onClearExtra={(date, extraType) =>
-            onClearExtra(DROGUERIA_YESSI_ID, date, extraType)
-          }
-        />
-      </div>
+      {loading ? (
+        <div className="mt-6">
+          <ContentLoading label="Cargando horario…" />
+        </div>
+      ) : (
+        <div ref={scrollRef} className="mt-6 flex flex-col gap-5">
+          <ScheduleStoreTable
+            title="Drogueria Ricky"
+            schedule={ricky}
+            todayYmd={today}
+            editable={isAdmin}
+            dirtyKeys={dirtyKeys}
+            onAssign={(date, shift, empId) =>
+              onAssign(DROGUERIA_RICKY_ID, date, shift, empId)
+            }
+            onClear={(date, shift) =>
+              onClear(DROGUERIA_RICKY_ID, date, shift)
+            }
+            onAssignExtra={(date, extraType, empId) =>
+              onAssignExtra(DROGUERIA_RICKY_ID, date, extraType, empId)
+            }
+            onClearExtra={(date, extraType) =>
+              onClearExtra(DROGUERIA_RICKY_ID, date, extraType)
+            }
+          />
+          <ScheduleStoreTable
+            title="Drogueria Yessi 24H"
+            schedule={yessi}
+            todayYmd={today}
+            editable={isAdmin}
+            showExtra
+            dirtyKeys={dirtyKeys}
+            onAssign={(date, shift, empId) =>
+              onAssign(DROGUERIA_YESSI_ID, date, shift, empId)
+            }
+            onClear={(date, shift) =>
+              onClear(DROGUERIA_YESSI_ID, date, shift)
+            }
+            onAssignExtra={(date, extraType, empId) =>
+              onAssignExtra(DROGUERIA_YESSI_ID, date, extraType, empId)
+            }
+            onClearExtra={(date, extraType) =>
+              onClearExtra(DROGUERIA_YESSI_ID, date, extraType)
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

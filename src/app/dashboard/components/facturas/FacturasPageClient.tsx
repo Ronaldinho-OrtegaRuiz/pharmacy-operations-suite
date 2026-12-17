@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import { useToast } from "@/components/ToastProvider";
 import { removeToken } from "@/lib/auth-storage";
 import { formatValorCOPTable } from "@/lib/money-format";
@@ -806,14 +807,11 @@ export default function FacturasPageClient() {
                       style={{
                         borderRight: "1px solid var(--primary-200)",
                         borderBottom: "1px solid var(--primary-200)",
-                        padding: "14px 16px",
+                        padding: "8px 16px",
                         textAlign: "center",
-                        fontSize: "14px",
-                        fontWeight: 600,
-                        color: "var(--primary-700)",
                       }}
                     >
-                      Cargando facturas…
+                      <ContentLoading label="Cargando facturas…" />
                     </td>
                   </tr>
                 ) : null}
