@@ -1,6 +1,5 @@
 "use client";
 
-import { DROGUERIA_YESSI_ID } from "@/lib/drogueria-preference";
 import {
   extraFromDay,
   scheduleHasAssignedExtras,
@@ -21,7 +20,7 @@ const WEEKDAY_NAMES = [
   "Sábado",
 ] as const;
 
-const YESSI_SHIFT_HOURS: Record<number, string> = {
+const SHIFT_HOURS: Record<number, string> = {
   1: "6:30-2",
   2: "2-10",
   3: "10-6:30",
@@ -209,7 +208,6 @@ export default function ScheduleStoreTable({
   const dragScroll = useDragScroll();
   const extrasVisible =
     showExtra || scheduleHasAssignedExtras(schedule);
-  const isYessi = drogueriaId === DROGUERIA_YESSI_ID;
 
   const dayMap = new Map<string, ScheduleDay>(
     days.map((d) => [d.date, d])
@@ -238,7 +236,7 @@ export default function ScheduleStoreTable({
       shiftNo: meta.shiftNo,
       label: meta.label,
       sales_shifts: meta.sales_shifts,
-      hours: isYessi ? (YESSI_SHIFT_HOURS[meta.shiftNo] ?? null) : null,
+      hours: SHIFT_HOURS[meta.shiftNo] ?? null,
     });
     if (extrasVisible && meta.shiftNo === 2) {
       rows.push({ kind: "extra", extraType: "t2", hours: EXTRA_HOURS.t2 });
