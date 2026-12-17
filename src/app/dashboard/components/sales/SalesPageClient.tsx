@@ -25,9 +25,11 @@ import DateFilterControls from "../payments/DateFilterControls";
 import StoreBadges from "../payments/StoreBadges";
 import { useSelectedDrogueria } from "@/lib/use-selected-drogueria";
 import { cajaShiftHoursFor } from "@/lib/caja-shift-hours";
+import { getSchedule, type ScheduleRange } from "@/lib/schedule";
 import DaySalesCard from "./DaySalesCard";
 import SalesMonthCalendar from "./SalesMonthCalendar";
 import SalesViewToggle, { type SalesAdminView } from "./SalesViewToggle";
+import { scheduleDayMap } from "./sales-staff";
 
 const MONTH_NAMES_ES = [
   "Enero",
@@ -70,6 +72,7 @@ export default function SalesPageClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<SalesRange | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleRange | null>(null);
   const [adminView, setAdminView] = useState<SalesAdminView>("calendario");
 
   const isAdmin =
@@ -152,12 +155,24 @@ export default function SalesPageClient() {
           )
         );
         setData(null);
+        setSchedule(null);
         return;
       }
       setData(res.data);
+      try {
+        const sch = await getSchedule({
+          drogueria_id: drogueriaId,
+          date_from: from,
+          date_to: to,
+        });
+        setSchedule(sch.ok ? sch.data : null);
+      } catch {
+        setSchedule(null);
+      }
     } catch {
       setError("Error de red al cargar ventas.");
       setData(null);
+      setSchedule(null);
     } finally {
       setLoading(false);
     }
@@ -201,6 +216,7 @@ export default function SalesPageClient() {
   }, [data]);
 
   const shiftWord = data && data.shift_count === 1 ? "turno" : "turnos";
+  const daysByDate = useMemo(() => scheduleDayMap(schedule), [schedule]);
 
   return (
     <section aria-label="Ventas por turnos" className="w-full max-w-5xl pb-8">
@@ -366,12 +382,14 @@ export default function SalesPageClient() {
           ) : null}
 
           {!isAdmin || adminView === "registro" ? (
-            <ol className="flex flex-col gap-4">
+            <ol className="flex flex-col">
               {data.days.map((day) => (
                 <li key={day.date}>
                   <DaySalesCard
                     drogueriaId={data.drogueria_id}
                     day={day}
+                    scheduleDay={daysByDate.get(day.date)}
+                    scheduleCount={schedule?.schedule_count ?? 0}
                     disabled={loading}
                     onSaved={handleDaySaved}
                     onAuthExpired={expireAuth}

@@ -11,7 +11,6 @@ import {
   type ExtremeDay,
   type ExtremeMonth,
   type NequiStatsResponse,
-  type ShiftDayExtreme,
   type StatsResponse,
 } from "@/lib/stats";
 import { useRouter } from "next/navigation";
@@ -21,7 +20,8 @@ import { useSelectedDrogueria } from "@/lib/use-selected-drogueria";
 import StatsEmployeesSection from "./StatsEmployeesSection";
 import StatsInvoicesSection from "./StatsInvoicesSection";
 import StatsNequiSection from "./StatsNequiSection";
-import { PaymentsLineChart, StackedShiftBarChart, ValueBarChart } from "./StatsCharts";
+import StatsSalesSection from "./StatsSalesSection";
+import { PaymentsLineChart, ValueBarChart } from "./StatsCharts";
 
 const MONTH_NAMES_ES = [
   "Enero",
@@ -112,11 +112,6 @@ function formatExtremeMonth(ex: ExtremeMonth): string {
   if (!ex) return "—";
   const name = MONTH_NAMES_ES[ex.month - 1] ?? `Mes ${ex.month}`;
   return `${name} (${moneyFromApi(ex.value)})`;
-}
-
-function formatShiftDayExtreme(ex: ShiftDayExtreme | undefined): string {
-  if (!ex) return "—";
-  return `T${ex.shift_no} · ${formatYmdShort(ex.date)} · ${moneyFromApi(ex.value)}`;
 }
 
 function KpiChip({
@@ -276,7 +271,7 @@ export default function StatsPageClient() {
         case "qr":
           return "qr,compare";
         case "sales":
-          return "sales,compare";
+          return "sales,employees,compare";
         case "invoices":
           return "invoices";
         case "employees":
@@ -664,149 +659,8 @@ export default function StatsPageClient() {
             </>
           ) : null}
 
-          {metric === "sales" && data.sales && data.period === "month" ? (
-            <ChartCard
-              title={`${periodTitle} — Ventas (caja) por día`}
-              hint="Cada barra se divide por turnos. Pasa el mouse por un bloque: valor de ese turno y total del día."
-              kpis={
-                <>
-                  <KpiChip
-                    label="Total caja:"
-                    value={moneyFromApi(data.sales.kpis.total_value)}
-                  />
-                  <KpiChip
-                    label={`Prom. / día (${data.divisor_days}):`}
-                    value={moneyFromApi(data.sales.kpis.avg_value_per_day)}
-                  />
-                  <KpiChip
-                    label="Día menor:"
-                    value={formatExtremeDay(data.sales.kpis.min_day)}
-                  />
-                  <KpiChip
-                    label="Día mayor:"
-                    value={formatExtremeDay(data.sales.kpis.max_day)}
-                  />
-                  <KpiChip
-                    label="Días llenos / vacíos:"
-                    value={`${data.sales.kpis.days_filled} / ${data.sales.kpis.days_empty}`}
-                  />
-                  <KpiChip
-                    label="vs período anterior:"
-                    value={formatPct(data.sales.kpis.vs_previous.value_pct)}
-                  />
-                  <KpiChip
-                    label="Mejor turno:"
-                    value={formatShiftDayExtreme(data.sales.kpis.best_shift_day)}
-                  />
-                  <KpiChip
-                    label="Peor turno:"
-                    value={formatShiftDayExtreme(data.sales.kpis.worst_shift_day)}
-                  />
-                  {data.sales.kpis.by_shift.map((s) => (
-                    <KpiChip
-                      key={s.shift_no}
-                      label={`Turno ${s.shift_no}:`}
-                      value={`${moneyFromApi(s.total)}${
-                        s.avg != null ? ` · prom. ${moneyFromApi(s.avg)}` : ""
-                      }${
-                        s.best_day
-                          ? ` · mejor ${formatExtremeDay(s.best_day)}`
-                          : ""
-                      }${
-                        s.worst_day
-                          ? ` · peor ${formatExtremeDay(s.worst_day)}`
-                          : ""
-                      }`}
-                    />
-                  ))}
-                </>
-              }
-            >
-              <StackedShiftBarChart
-                shiftCount={data.shift_count}
-                formatDayLabel={formatYmdDisplay}
-                formatMoney={moneyNum}
-                days={data.sales.series.map((d) => ({
-                  label: d.date,
-                  total: numFromApi(d.total),
-                  shifts: Array.from({ length: data.shift_count }, (_, i) => {
-                    const shiftNo = i + 1;
-                    const sh = d.shifts.find((s) => s.shift_no === shiftNo);
-                    return {
-                      shift_no: shiftNo,
-                      amount:
-                        sh?.amount != null ? numFromApi(sh.amount) : null,
-                    };
-                  }),
-                }))}
-              />
-            </ChartCard>
-          ) : null}
-
-          {metric === "sales" && data.sales && data.period === "year" ? (
-            <ChartCard
-              title={`${periodTitle} — Ventas (caja) por mes`}
-              hint="Las barras muestran el total del mes. El detalle por turno está en las tarjetas."
-              kpis={
-                <>
-                  <KpiChip
-                    label="Total caja:"
-                    value={moneyFromApi(data.sales.kpis.total_value)}
-                  />
-                  <KpiChip
-                    label={`Prom. / mes (${data.divisor_months}):`}
-                    value={moneyFromApi(data.sales.kpis.avg_value_per_month)}
-                  />
-                  <KpiChip
-                    label="Mejor mes:"
-                    value={formatExtremeMonth(data.sales.kpis.best_month)}
-                  />
-                  <KpiChip
-                    label="Peor mes:"
-                    value={formatExtremeMonth(data.sales.kpis.worst_month)}
-                  />
-                  <KpiChip
-                    label="vs año anterior:"
-                    value={formatPct(data.sales.kpis.vs_previous.value_pct)}
-                  />
-                  <KpiChip
-                    label="Mejor día:"
-                    value={formatExtremeDay(data.sales.kpis.best_day ?? null)}
-                  />
-                  <KpiChip
-                    label="Peor día:"
-                    value={formatExtremeDay(data.sales.kpis.worst_day ?? null)}
-                  />
-                  {data.sales.kpis.by_shift.map((s) => (
-                    <KpiChip
-                      key={s.shift_no}
-                      label={`Turno ${s.shift_no}:`}
-                      value={`${moneyFromApi(s.total)}${
-                        s.avg != null ? ` · prom. ${moneyFromApi(s.avg)}` : ""
-                      }${
-                        s.best_day
-                          ? ` · mejor ${formatExtremeDay(s.best_day)}`
-                          : ""
-                      }${
-                        s.worst_day
-                          ? ` · peor ${formatExtremeDay(s.worst_day)}`
-                          : ""
-                      }`}
-                    />
-                  ))}
-                </>
-              }
-            >
-              <ValueBarChart
-                labels={data.sales.series.map(
-                  (d) => monthLabelsShort[d.month - 1] ?? String(d.month)
-                )}
-                values={data.sales.series.map((d) => numFromApi(d.value))}
-                axisLabel="Mes"
-                ariaLabel="Gráfica de ventas de caja por mes"
-                formatPoint={(label, value) => `${label}: ${moneyNum(value)}`}
-              />
-            </ChartCard>
+          {metric === "sales" && data.sales ? (
+            <StatsSalesSection periodTitle={periodTitle} data={data} />
           ) : null}
 
           {metric === "invoices" ? (
