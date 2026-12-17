@@ -2,7 +2,6 @@
 
 import { formatValorCOPTable, parseMoneyFromApi } from "@/lib/money-format";
 import { cajaShiftHourLabel } from "@/lib/caja-shift-hours";
-import type { ScheduleDay } from "@/lib/schedule";
 import {
   amountToApiString,
   apiErrorMessage,
@@ -10,7 +9,6 @@ import {
   type DaySales,
 } from "@/lib/sales";
 import { useEffect, useState } from "react";
-import { cajaShiftStaff, extrasForDay } from "./sales-staff";
 
 const inputClass =
   "h-10 w-full min-w-0 rounded-xl border-2 px-3 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[color:var(--primary-400)] disabled:opacity-60";
@@ -44,8 +42,6 @@ function formatDayHeading(ymd: string): string {
 type Props = {
   drogueriaId: number;
   day: DaySales;
-  scheduleDay?: ScheduleDay;
-  scheduleCount?: number;
   disabled?: boolean;
   onSaved: (day: DaySales) => void;
   onAuthExpired: () => void;
@@ -55,14 +51,11 @@ type Props = {
 export default function DaySalesCard({
   drogueriaId,
   day,
-  scheduleDay,
-  scheduleCount = 0,
   disabled,
   onSaved,
   onAuthExpired,
   onError,
 }: Props) {
-  const extras = extrasForDay(scheduleDay);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [savingShift, setSavingShift] = useState<number | null>(null);
 
@@ -128,8 +121,12 @@ export default function DaySalesCard({
 
   return (
     <article
-      className="border-b py-4 first:pt-0 last:border-b-0"
-      style={{ borderColor: "var(--primary-200)" }}
+      className="relative rounded-2xl border p-4 shadow-sm"
+      style={{
+        borderColor: "var(--primary-200)",
+        backgroundColor:
+          "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
+      }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2
@@ -149,23 +146,17 @@ export default function DaySalesCard({
         </p>
       </div>
 
-      <div className="mt-3 flex flex-col gap-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {day.shifts.map((s) => {
           const busy = savingShift === s.shift_no || disabled;
           const hours = cajaShiftHourLabel(drogueriaId, s.shift_no);
-          const who = cajaShiftStaff(
-            scheduleDay,
-            s.shift_no,
-            drogueriaId,
-            scheduleCount
-          );
           return (
             <label
               key={s.shift_no}
-              className="grid grid-cols-1 gap-1 text-sm font-semibold sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-center sm:gap-3"
+              className="flex flex-col gap-1 text-sm font-semibold"
               style={{ color: "var(--primary-800)" }}
             >
-              <span className="min-w-0">
+              <span>
                 Turno {s.shift_no}
                 {hours ? (
                   <span
@@ -175,17 +166,11 @@ export default function DaySalesCard({
                     · {hours}
                   </span>
                 ) : null}
-                <span
-                  className="mt-0.5 block text-xs font-medium sm:mt-0 sm:ml-2 sm:inline"
-                  style={{ color: "var(--primary-700)" }}
-                >
-                  {who}
-                </span>
               </span>
               <input
                 type="text"
                 inputMode="numeric"
-                placeholder={s.amount == null ? "Sin venta" : "Ej. 150000"}
+                placeholder="Ej. 150000"
                 value={drafts[s.shift_no] ?? ""}
                 disabled={busy}
                 onChange={(e) =>
@@ -213,15 +198,6 @@ export default function DaySalesCard({
           );
         })}
       </div>
-
-      {extras ? (
-        <p
-          className="mt-3 text-xs font-medium"
-          style={{ color: "var(--primary-700)" }}
-        >
-          Extra T2: {extras.extraT2} · Extra T3: {extras.extraT3}
-        </p>
-      ) : null}
     </article>
   );
 }

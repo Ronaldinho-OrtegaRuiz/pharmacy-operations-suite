@@ -80,21 +80,18 @@ function employeeExtremes(e: EmployeeKpi, isMonth: boolean): string {
 type Props = {
   periodTitle: string;
   data: StatsResponse;
-  /** Dentro de Ventas: sin tarjeta envolvente. */
-  embedded?: boolean;
 };
 
 export default function StatsEmployeesSection({
   periodTitle,
   data,
-  embedded = false,
 }: Props) {
   const emp = data.employees;
   if (!emp) {
     return (
       <div>
         <h2 className="text-lg font-bold" style={{ color: "var(--primary-800)" }}>
-          {periodTitle} — Personas
+          {periodTitle} — Empleados
         </h2>
         <p className="mt-2 text-sm" style={{ color: "var(--primary-700)" }}>
           Sin datos de empleados en este período (o sin horario asignado).
@@ -128,25 +125,21 @@ export default function StatsEmployeesSection({
       ? data.employees.kpis.worst_employee_month
       : null;
 
-  const heading = embedded
-    ? "Personas"
-    : `${periodTitle} — Personas`;
-
   return (
-    <div className={embedded ? "" : "flex flex-col gap-6"}>
+    <div className="flex flex-col gap-6">
       <header>
         <h2
-          className={embedded ? "text-base font-bold" : "text-lg font-bold"}
+          className="text-lg font-bold"
           style={{ color: "var(--primary-800)" }}
         >
-          {heading}
+          {periodTitle} — Empleados
         </h2>
         <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
           Ventas de caja atribuidas por horario (droguería + fecha + turno).
         </p>
       </header>
 
-      <section className={embedded ? "mt-4" : "border-t pt-6"} style={{ borderColor: "var(--primary-200)" }}>
+      <section className="border-t pt-6" style={{ borderColor: "var(--primary-200)" }}>
         <h3 className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
           Totales
         </h3>

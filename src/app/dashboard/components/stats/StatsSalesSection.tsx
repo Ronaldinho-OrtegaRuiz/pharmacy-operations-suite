@@ -12,7 +12,6 @@ import type {
 } from "@/lib/stats";
 import type { ReactNode } from "react";
 import { StackedShiftBarChart, ValueBarChart } from "./StatsCharts";
-import StatsEmployeesSection from "./StatsEmployeesSection";
 import {
   extrasLine,
   formatExtremeMonth,
@@ -306,8 +305,8 @@ export default function StatsSalesSection({ periodTitle, data }: Props) {
           {periodTitle} — Ventas de caja
         </h2>
         <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-          Totales del período, días extremos con quién cubrió cada turno, desglose
-          por caja y luego las personas.
+          Totales del período, días extremos con quién cubrió cada turno y
+          desglose por caja.
         </p>
       </header>
 
@@ -323,19 +322,6 @@ export default function StatsSalesSection({ periodTitle, data }: Props) {
           monthLabelsShort={monthLabelsShort}
         />
       )}
-
-      {data.employees ? (
-        <div
-          className="border-t pt-6"
-          style={{ borderColor: "var(--primary-200)" }}
-        >
-          <StatsEmployeesSection
-            periodTitle={periodTitle}
-            data={data}
-            embedded
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

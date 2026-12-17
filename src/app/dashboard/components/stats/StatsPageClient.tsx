@@ -271,7 +271,7 @@ export default function StatsPageClient() {
         case "qr":
           return "qr,compare";
         case "sales":
-          return "sales,employees,compare";
+          return "sales,compare";
         case "invoices":
           return "invoices";
         case "employees":
