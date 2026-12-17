@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import { useToast } from "@/components/ToastProvider";
 import { removeToken } from "@/lib/auth-storage";
 import {
@@ -116,12 +117,9 @@ export default function SettingsPageClient() {
       ) : null}
 
       {loading ? (
-        <p
-          className="mt-8 text-sm font-medium"
-          style={{ color: "var(--primary-700)" }}
-        >
-          Cargando droguerías…
-        </p>
+        <div className="mt-8">
+          <ContentLoading label="Cargando droguerías…" />
+        </div>
       ) : (
         <ul className="mt-6 flex flex-col gap-4">
           {items.map((d) => (

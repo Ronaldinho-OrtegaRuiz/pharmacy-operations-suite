@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import React from "react";
 import { formatValorCOPTable } from "@/lib/money-format";
 import type { PaymentItem } from "@/lib/payments";
@@ -144,11 +145,10 @@ export default function ClientsTable({
                   style={{
                     ...tdStyle,
                     textAlign: "center",
-                    color: "var(--primary-700)",
-                    fontWeight: 600,
+                    padding: "8px 16px",
                   }}
                 >
-                  Cargando pagos…
+                  <ContentLoading label="Cargando pagos…" />
                 </td>
               </tr>
             ) : items.length === 0 ? (

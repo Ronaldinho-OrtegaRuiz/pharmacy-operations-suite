@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import { useToast } from "@/components/ToastProvider";
 import { removeToken } from "@/lib/auth-storage";
 import { formatValorCOPTable, parseMoneyFromApi } from "@/lib/money-format";
@@ -473,7 +474,11 @@ export default function StatsPageClient() {
         </div>
       </div>
 
-      {activeError ? (
+      {loading ? (
+        <div className="mt-8">
+          <ContentLoading label="Cargando estadísticas…" />
+        </div>
+      ) : activeError ? (
         <div
           className="mt-6 rounded-xl border px-4 py-3 text-sm font-medium"
           style={{
@@ -485,9 +490,7 @@ export default function StatsPageClient() {
         >
           {activeError}
         </div>
-      ) : null}
-
-      {metric === "nequi" && nequiData ? (
+      ) : metric === "nequi" && nequiData ? (
         <div className="mt-8 flex flex-col gap-10">
           <StatsNequiSection periodTitle={periodTitle} data={nequiData} />
           <p
@@ -497,10 +500,8 @@ export default function StatsPageClient() {
             Solo entran pagos Nequi con droguería asignada.
           </p>
         </div>
-      ) : null}
-
-      {metric !== "nequi" && !error && data ? (
-        <div className="mt-8 flex flex-col gap-10">
+      ) : metric !== "nequi" && data ? (
+        <div className="mt-8 flex flex-col gap-6">
           {metric === "qr" && data.qr && data.period === "month" ? (
             <>
               <ChartCard
@@ -677,7 +678,7 @@ export default function StatsPageClient() {
             <StatsEmployeesSection periodTitle={periodTitle} data={data} />
           ) : null}
 
-          {data.compare ? (
+          {(metric === "qr" || metric === "sales") && data.compare ? (
             <article
               className="w-full rounded-2xl border p-5 shadow-sm"
               style={{
@@ -688,52 +689,73 @@ export default function StatsPageClient() {
             >
               <h2
                 className="text-lg font-bold"
-                style={{ color: "var(--primary-700)" }}
+                style={{ color: "var(--primary-800)" }}
               >
                 {periodTitle} — QR vs caja
               </h2>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <KpiChip
-                  label="Total QR:"
-                  value={moneyFromApi(data.compare.qr_total)}
-                />
-                <KpiChip
-                  label="Total caja:"
-                  value={moneyFromApi(data.compare.sales_total)}
-                />
-                <KpiChip
-                  label="Delta (caja − QR):"
-                  value={moneyFromApi(data.compare.delta)}
-                />
-                <KpiChip
-                  label="Participación QR / caja:"
-                  value={formatShare(data.compare.qr_share)}
-                />
-                {data.compare.invoices_issued != null ? (
-                  <KpiChip
-                    label="Facturas emitidas (período):"
-                    value={moneyFromApi(data.compare.invoices_issued)}
-                  />
-                ) : null}
-                {data.compare.invoices_open_now != null ? (
-                  <KpiChip
-                    label="Por pagar hoy:"
-                    value={moneyFromApi(data.compare.invoices_open_now)}
-                  />
-                ) : null}
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { label: "Total QR", value: moneyFromApi(data.compare.qr_total) },
+                  {
+                    label: "Total caja",
+                    value: moneyFromApi(data.compare.sales_total),
+                  },
+                  {
+                    label: "Delta (caja − QR)",
+                    value: moneyFromApi(data.compare.delta),
+                  },
+                  {
+                    label: "Participación QR / caja",
+                    value: formatShare(data.compare.qr_share),
+                  },
+                  ...(data.compare.invoices_issued != null
+                    ? [
+                        {
+                          label: "Facturas emitidas (período)",
+                          value: moneyFromApi(data.compare.invoices_issued),
+                        },
+                      ]
+                    : []),
+                  ...(data.compare.invoices_open_now != null
+                    ? [
+                        {
+                          label: "Por pagar hoy",
+                          value: moneyFromApi(data.compare.invoices_open_now),
+                        },
+                      ]
+                    : []),
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-xl border px-3 py-3"
+                    style={{
+                      borderColor: "var(--primary-200)",
+                      backgroundColor:
+                        "color-mix(in srgb, var(--primary-600) 10%, var(--background))",
+                    }}
+                  >
+                    <p
+                      className="text-xs font-semibold"
+                      style={{ color: "var(--primary-700)" }}
+                    >
+                      {item.label}
+                    </p>
+                    <p
+                      className="mt-1 text-base font-bold tabular-nums"
+                      style={{ color: "var(--primary-600)" }}
+                    >
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
               </div>
             </article>
           ) : null}
         </div>
-      ) : null}
-
-      {!activeError && !hasActiveData && loading ? (
-        <p
-          className="mt-8 text-sm font-medium"
-          style={{ color: "var(--primary-700)" }}
-        >
-          Cargando estadísticas…
-        </p>
+      ) : !hasActiveData ? (
+        <div className="mt-8">
+          <ContentLoading label="Cargando estadísticas…" />
+        </div>
       ) : null}
     </section>
   );

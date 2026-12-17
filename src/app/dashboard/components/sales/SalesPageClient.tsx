@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import { useToast } from "@/components/ToastProvider";
 import { getAuthUsername, removeToken } from "@/lib/auth-storage";
 import { formatValorCOPTable } from "@/lib/money-format";
@@ -323,7 +324,11 @@ export default function SalesPageClient() {
         </div>
       ) : null}
 
-      {!error && data ? (
+      {loading ? (
+        <div className="mt-6">
+          <ContentLoading label="Cargando ventas…" />
+        </div>
+      ) : !error && data ? (
         <div className="mt-6 flex flex-col gap-4">
           {isAdmin ? (
             <SalesViewToggle
@@ -382,15 +387,6 @@ export default function SalesPageClient() {
             </ol>
           ) : null}
         </div>
-      ) : null}
-
-      {!error && !data && loading ? (
-        <p
-          className="mt-8 text-sm font-medium"
-          style={{ color: "var(--primary-700)" }}
-        >
-          Cargando ventas...
-        </p>
       ) : null}
     </section>
   );

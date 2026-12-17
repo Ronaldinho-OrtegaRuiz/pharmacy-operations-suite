@@ -68,9 +68,64 @@ export function formatExtremeMonth(ex: ExtremeMonth): string {
   return `${name} (${moneyFromApi(ex.value)})`;
 }
 
-export function formatShiftExtreme(ex: ShiftExtreme | undefined): string {
+/**
+ * Etiquetas de cobertura en UI.
+ * Yessi (4 slots de caja): Madrugada 12–6:30, Mañana 6:30–2 (T1), Tarde 2–10 (T2), 10–12 (T3).
+ * Ricky (2 slots): Mañana / Tarde.
+ */
+export function shiftCoverageLabel(
+  shiftNo: number,
+  shiftCount = 4
+): string {
+  if (shiftCount <= 2) {
+    if (shiftNo === 1) return "Mañana";
+    if (shiftNo === 2) return "Tarde";
+    return `T${shiftNo}`;
+  }
+  switch (shiftNo) {
+    case 1:
+      return "Madrugada";
+    case 2:
+      return "Mañana";
+    case 3:
+      return "Tarde";
+    case 4:
+      return "10–12";
+    default:
+      return `T${shiftNo}`;
+  }
+}
+
+/** Horario corto junto al nombre del bloque. */
+export function shiftHoursShort(
+  shiftNo: number,
+  shiftCount = 4
+): string | null {
+  if (shiftCount <= 2) {
+    if (shiftNo === 1) return "6:30–2";
+    if (shiftNo === 2) return "2–10";
+    return null;
+  }
+  switch (shiftNo) {
+    case 1:
+      return "12–6:30";
+    case 2:
+      return "6:30–2";
+    case 3:
+      return "2–10";
+    case 4:
+      return "10–12";
+    default:
+      return null;
+  }
+}
+
+export function formatShiftExtreme(
+  ex: ShiftExtreme | undefined,
+  shiftCount = 4
+): string {
   if (!ex) return "—";
-  return `${shiftCoverageLabel(ex.shift_no)} · ${moneyFromApi(ex.value)}`;
+  return `${shiftCoverageLabel(ex.shift_no, shiftCount)} · ${moneyFromApi(ex.value)}`;
 }
 
 export function staffLabel(
@@ -101,39 +156,39 @@ export function extrasLine(
   return `Extra T2: ${staffFrom(extraT2)} · Extra T3: ${staffFrom(extraT3)}`;
 }
 
-/** Etiquetas de cobertura (UI de desglose; la leyenda del gráfico sigue en Turno N). */
-export function shiftCoverageLabel(shiftNo: number): string {
-  switch (shiftNo) {
-    case 1:
-      return "Madrugada";
-    case 2:
-      return "El principal";
-    case 3:
-      return "T3";
-    default:
-      return `T${shiftNo}`;
-  }
-}
-
-/** Extra solo del turno correspondiente: Extra T2 → El principal; Extra T3 → T3. */
+/**
+ * Extras solo en el bloque de caja que corresponde al turno lógico:
+ * Extra T2 → Tarde (slot 3 en Yessi / slot 2 en Ricky);
+ * Extra T3 → 10–12 (slot 4 en Yessi). Madrugada y Mañana sin extra.
+ */
 export function extraLineForShift(
   shiftNo: number,
   extraT2: SalesStaff | null | undefined,
-  extraT3: SalesStaff | null | undefined
+  extraT3: SalesStaff | null | undefined,
+  shiftCount = 4
 ): string | null {
-  if (shiftNo === 2 && extraT2) {
+  if (shiftCount <= 2) {
+    if (shiftNo === 2 && extraT2) {
+      return `Extra T2: ${staffFrom(extraT2)}`;
+    }
+    return null;
+  }
+  if (shiftNo === 3 && extraT2) {
     return `Extra T2: ${staffFrom(extraT2)}`;
   }
-  if (shiftNo === 3 && extraT3) {
+  if (shiftNo === 4 && extraT3) {
     return `Extra T3: ${staffFrom(extraT3)}`;
   }
   return null;
 }
 
-export function formatShiftDayExtreme(ex: ShiftDayExtreme | undefined): string {
+export function formatShiftDayExtreme(
+  ex: ShiftDayExtreme | undefined,
+  shiftCount = 4
+): string {
   if (!ex) return "—";
   const who = staffLabel(ex.employee, ex.employee_id);
-  return `${shiftCoverageLabel(ex.shift_no)} · ${formatYmdShort(ex.date)} · ${who} · ${moneyFromApi(ex.value)}`;
+  return `${shiftCoverageLabel(ex.shift_no, shiftCount)} · ${formatYmdShort(ex.date)} · ${who} · ${moneyFromApi(ex.value)}`;
 }
 
 export function formatSalesShiftDay(day: SalesShiftDay | undefined): string {

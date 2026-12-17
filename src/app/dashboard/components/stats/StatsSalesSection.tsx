@@ -1,6 +1,5 @@
 "use client";
 
-import { cajaShiftHourLabel } from "@/lib/caja-shift-hours";
 import { parseMoneyFromApi } from "@/lib/money-format";
 import type {
   MonthStats,
@@ -22,6 +21,7 @@ import {
   moneyOrEmpty,
   MONTH_NAMES_ES,
   shiftCoverageLabel,
+  shiftHoursShort,
   staffLabel,
 } from "./stats-format";
 
@@ -38,122 +38,100 @@ function moneyNum(n: number): string {
   }).format(n);
 }
 
-function Section({
-  title,
-  hint,
+function Panel({
   children,
+  className = "",
 }: {
-  title: string;
-  hint?: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="border-t pt-5 first:border-t-0 first:pt-0" style={{ borderColor: "var(--primary-200)" }}>
-      <h3
-        className="text-sm font-bold"
-        style={{ color: "var(--primary-800)" }}
-      >
-        {title}
-      </h3>
-      {hint ? (
-        <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-          {hint}
-        </p>
-      ) : null}
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
-function MetricList({
-  items,
-}: {
-  items: { label: string; value: ReactNode }[];
-}) {
-  return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-      {items.map((item) => (
-        <div key={item.label} className="flex flex-col gap-0.5">
-          <dt
-            className="text-xs font-semibold"
-            style={{ color: "var(--primary-700)" }}
-          >
-            {item.label}
-          </dt>
-          <dd
-            className="text-sm font-bold tabular-nums"
-            style={{ color: "var(--foreground)" }}
-          >
-            {item.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div
+      className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${className}`}
+      style={{
+        borderColor: "var(--primary-200)",
+        backgroundColor:
+          "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
 function DayStaffBlock({
   title,
   day,
-  drogueriaId,
+  shiftCount,
 }: {
   title: string;
   day: SalesExtremeDay;
-  drogueriaId: number;
+  shiftCount: number;
 }) {
   if (!day) {
     return (
-      <div>
+      <Panel className="h-full">
         <p className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
           {title}
         </p>
-        <p className="mt-1 text-sm" style={{ color: "var(--primary-700)" }}>
+        <p className="mt-2 text-sm" style={{ color: "var(--primary-700)" }}>
           Sin dato.
         </p>
-      </div>
+      </Panel>
     );
   }
 
   return (
-    <div>
-      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between">
+    <Panel className="h-full">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <p className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
           {title}
         </p>
         <p
-          className="text-sm font-bold tabular-nums sm:whitespace-nowrap"
+          className="text-sm font-bold tabular-nums"
           style={{ color: "var(--primary-600)" }}
         >
-          {formatYmdDisplay(day.date)} · {moneyFromApi(day.value)}
+          {formatYmdDisplay(day.date)}
         </p>
       </div>
+      <p
+        className="mt-2 text-xl font-bold tabular-nums sm:text-2xl"
+        style={{ color: "var(--primary-600)" }}
+      >
+        {moneyFromApi(day.value)}
+      </p>
       {day.shifts.length > 0 ? (
-        <ul className="mt-2 divide-y" style={{ borderColor: "var(--primary-200)" }}>
+        <ul className="mt-3 divide-y" style={{ borderColor: "var(--primary-200)" }}>
           {day.shifts.map((s) => {
-            const hours = cajaShiftHourLabel(drogueriaId, s.shift_no);
+            const hours = shiftHoursShort(s.shift_no, shiftCount);
             const extra = extraLineForShift(
               s.shift_no,
               day.extra_t2,
-              day.extra_t3
+              day.extra_t3,
+              shiftCount
             );
             return (
               <li
                 key={s.shift_no}
-                className="flex flex-col gap-1 py-2"
-                style={{ borderColor: "var(--primary-200)" }}
+                className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-                  <span className="font-semibold" style={{ color: "var(--foreground)" }}>
-                    {shiftCoverageLabel(s.shift_no)}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                  <span>
+                    <span className="font-semibold" style={{ color: "var(--foreground)" }}>
+                      {shiftCoverageLabel(s.shift_no, shiftCount)}
+                    </span>
                     {hours ? (
                       <span
-                        className="ml-1 text-xs font-medium"
+                        className="ml-1.5 text-xs font-medium"
                         style={{ color: "var(--primary-700)" }}
                       >
                         {hours}
                       </span>
                     ) : null}
-                    <span className="ml-2 font-medium" style={{ color: "var(--primary-700)" }}>
+                    <span
+                      className="ml-2 font-medium"
+                      style={{ color: "var(--primary-700)" }}
+                    >
                       {staffLabel(s.employee, s.employee_id)}
                     </span>
                   </span>
@@ -181,36 +159,31 @@ function DayStaffBlock({
           Este día no trae el detalle por turno.
         </p>
       )}
-    </div>
+    </Panel>
   );
 }
 
-function ShiftDayCard({
+function ShiftDayLine({
   label,
   day,
   shiftNo,
+  shiftCount,
 }: {
   label: string;
   day: SalesShiftDay | undefined;
   shiftNo: number;
+  shiftCount: number;
 }) {
   if (!day) {
     return (
-      <div
-        className="rounded-lg border px-3 py-2"
-        style={{
-          borderColor: "var(--primary-200)",
-          backgroundColor:
-            "color-mix(in srgb, var(--primary-600) 6%, var(--background))",
-        }}
-      >
+      <div>
         <p
           className="text-[11px] font-semibold uppercase tracking-wide"
           style={{ color: "var(--primary-700)" }}
         >
           {label}
         </p>
-        <p className="mt-1 text-sm" style={{ color: "var(--primary-700)" }}>
+        <p className="mt-0.5 text-sm" style={{ color: "var(--primary-700)" }}>
           —
         </p>
       </div>
@@ -218,17 +191,15 @@ function ShiftDayCard({
   }
 
   const who = staffLabel(day.employee, day.employee_id);
-  const extra = extraLineForShift(shiftNo, day.extra_t2, day.extra_t3);
+  const extra = extraLineForShift(
+    shiftNo,
+    day.extra_t2,
+    day.extra_t3,
+    shiftCount
+  );
 
   return (
-    <div
-      className="rounded-lg border px-3 py-2"
-      style={{
-        borderColor: "var(--primary-200)",
-        backgroundColor:
-          "color-mix(in srgb, var(--primary-600) 6%, var(--background))",
-      }}
-    >
+    <div>
       <p
         className="text-[11px] font-semibold uppercase tracking-wide"
         style={{ color: "var(--primary-700)" }}
@@ -236,26 +207,23 @@ function ShiftDayCard({
         {label}
       </p>
       <p
-        className="mt-1 text-base font-bold tabular-nums"
+        className="mt-0.5 text-sm font-bold tabular-nums"
         style={{ color: "var(--primary-800)" }}
       >
         {formatYmdShort(day.date)}
       </p>
-      <p
-        className="mt-0.5 text-sm font-semibold"
-        style={{ color: "var(--foreground)" }}
-      >
+      <p className="text-sm font-medium" style={{ color: "var(--foreground)" }}>
         {who}
       </p>
       <p
-        className="mt-1 text-sm font-bold tabular-nums"
+        className="text-sm font-bold tabular-nums"
         style={{ color: "var(--primary-600)" }}
       >
         {moneyFromApi(day.value)}
       </p>
       {extra ? (
         <p
-          className="mt-1.5 text-xs font-medium"
+          className="mt-1 text-xs font-medium"
           style={{ color: "var(--primary-700)" }}
         >
           {extra}
@@ -265,100 +233,74 @@ function ShiftDayCard({
   );
 }
 
-function ShiftBreakdown({
-  shifts,
-  drogueriaId,
+function ShiftCard({
+  shift,
+  shiftCount,
   isYear,
 }: {
-  shifts: ShiftKpi[];
-  drogueriaId: number;
+  shift: ShiftKpi;
+  shiftCount: number;
   isYear: boolean;
 }) {
-  if (shifts.length === 0) {
-    return (
-      <p className="text-sm" style={{ color: "var(--primary-700)" }}>
-        Sin desglose por turno.
-      </p>
-    );
-  }
-
+  const hours = shiftHoursShort(shift.shift_no, shiftCount);
   return (
-    <ul className="divide-y" style={{ borderColor: "var(--primary-200)" }}>
-      {shifts.map((s) => {
-        const hours = cajaShiftHourLabel(drogueriaId, s.shift_no);
-        return (
-          <li key={s.shift_no} className="py-4 first:pt-0 last:pb-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
-                {shiftCoverageLabel(s.shift_no)}
-                {hours ? (
-                  <span
-                    className="ml-2 text-xs font-medium"
-                    style={{ color: "var(--primary-700)" }}
-                  >
-                    {hours}
-                  </span>
-                ) : null}
-              </p>
-              <p className="text-sm font-bold tabular-nums" style={{ color: "var(--primary-600)" }}>
-                {moneyFromApi(s.total)}
-              </p>
-            </div>
-            <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-              {s.avg != null ? `Prom. ${moneyFromApi(s.avg)}` : "Prom. —"}
-              {` · ${s.filled_days} día${s.filled_days === 1 ? "" : "s"} con venta`}
+    <Panel className="h-full">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
+            {shiftCoverageLabel(shift.shift_no, shiftCount)}
+          </p>
+          {hours ? (
+            <p
+              className="text-xs font-medium"
+              style={{ color: "var(--primary-700)" }}
+            >
+              {hours}
             </p>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <ShiftDayCard label="Mejor día" day={s.best_day} shiftNo={s.shift_no} />
-              <ShiftDayCard label="Peor día" day={s.worst_day} shiftNo={s.shift_no} />
-            </div>
-            {isYear ? (
-              <div className="mt-2 flex flex-col gap-1">
-                <p className="text-sm" style={{ color: "var(--foreground)" }}>
-                  <span className="font-semibold" style={{ color: "var(--primary-700)" }}>
-                    Mejor mes:
-                  </span>{" "}
-                  {formatExtremeMonth(s.best_month ?? null)}
-                </p>
-                <p className="text-sm" style={{ color: "var(--foreground)" }}>
-                  <span className="font-semibold" style={{ color: "var(--primary-700)" }}>
-                    Peor mes:
-                  </span>{" "}
-                  {formatExtremeMonth(s.worst_month ?? null)}
-                </p>
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function ContextRail({ children }: { children: ReactNode }) {
-  return (
-    <aside
-      className="rounded-2xl border p-4 shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:scrollbar-none"
-      style={{
-        borderColor: "var(--primary-200)",
-        backgroundColor:
-          "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
-      }}
-      aria-label="Datos: desglose y comparativas"
-    >
-      <header className="mb-4">
-        <h3
-          className="text-base font-bold"
-          style={{ color: "var(--primary-800)" }}
+          ) : null}
+        </div>
+        <p
+          className="text-base font-bold tabular-nums"
+          style={{ color: "var(--primary-600)" }}
         >
-          Datos
-        </h3>
-        <p className="mt-0.5 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-          Desglose y comparativas
+          {moneyFromApi(shift.total)}
         </p>
-      </header>
-      <div className="flex flex-col gap-5">{children}</div>
-    </aside>
+      </div>
+      <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
+        {shift.avg != null ? `Prom. ${moneyFromApi(shift.avg)}` : "Prom. —"}
+        {` · ${shift.filled_days} día${shift.filled_days === 1 ? "" : "s"}`}
+      </p>
+      <div className="mt-3 grid grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-2" style={{ borderColor: "var(--primary-200)" }}>
+        <ShiftDayLine
+          label="Mejor día"
+          day={shift.best_day}
+          shiftNo={shift.shift_no}
+          shiftCount={shiftCount}
+        />
+        <ShiftDayLine
+          label="Peor día"
+          day={shift.worst_day}
+          shiftNo={shift.shift_no}
+          shiftCount={shiftCount}
+        />
+      </div>
+      {isYear ? (
+        <div className="mt-3 flex flex-col gap-1 border-t pt-3" style={{ borderColor: "var(--primary-200)" }}>
+          <p className="text-sm" style={{ color: "var(--foreground)" }}>
+            <span className="font-semibold" style={{ color: "var(--primary-700)" }}>
+              Mejor mes:
+            </span>{" "}
+            {formatExtremeMonth(shift.best_month ?? null)}
+          </p>
+          <p className="text-sm" style={{ color: "var(--foreground)" }}>
+            <span className="font-semibold" style={{ color: "var(--primary-700)" }}>
+              Peor mes:
+            </span>{" "}
+            {formatExtremeMonth(shift.worst_month ?? null)}
+          </p>
+        </div>
+      ) : null}
+    </Panel>
   );
 }
 
@@ -378,7 +320,6 @@ export default function StatsSalesSection({ periodTitle, data }: Props) {
 
   const isMonth = data.period === "month";
   const monthLabelsShort = MONTH_NAMES_ES.map((n) => n.slice(0, 3));
-  const drogueriaId = data.drogueria_id;
 
   return (
     <div className="flex flex-col gap-6">
@@ -387,211 +328,242 @@ export default function StatsSalesSection({ periodTitle, data }: Props) {
           {periodTitle} — Ventas de caja
         </h2>
         <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-          Gráfica a la izquierda; totales, días extremos y desglose por turno en el
-          panel Datos.
+          Totales, días extremos, gráfica y desglose por bloque de caja.
         </p>
       </header>
 
       {isMonth ? (
-        <MonthSalesBody data={data} drogueriaId={drogueriaId} />
+        <MonthSalesBody data={data} />
       ) : (
-        <YearSalesBody
-          data={data}
-          drogueriaId={drogueriaId}
-          monthLabelsShort={monthLabelsShort}
-        />
+        <YearSalesBody data={data} monthLabelsShort={monthLabelsShort} />
       )}
     </div>
   );
 }
 
-function MonthSalesBody({
-  data,
-  drogueriaId,
-}: {
-  data: MonthStats;
-  drogueriaId: number;
-}) {
+function MonthSalesBody({ data }: { data: MonthStats }) {
   const k = data.sales!.kpis;
   const series = data.sales!.series;
+  const shiftCount = data.shift_count;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.9fr)]">
-      <div className="min-w-0">
-        <section
-          className="rounded-2xl border p-4 shadow-sm sm:p-5"
-          style={{
-            borderColor: "var(--primary-200)",
-            backgroundColor:
-              "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
-          }}
-        >
-          <h3 className="text-base font-bold" style={{ color: "var(--primary-800)" }}>
-            Ventas por día
-          </h3>
-          <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-            Cada barra se divide por turnos. Pasa el mouse por un bloque: valor de
-            ese turno y total del día. Un turno sin venta no entra en la barra.
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Panel className="h-full">
+          <p
+            className="text-xs font-semibold uppercase tracking-wide"
+            style={{ color: "var(--primary-700)" }}
+          >
+            Total caja
           </p>
-          <div className="mt-3 overflow-x-auto">
-            <StackedShiftBarChart
-              shiftCount={data.shift_count}
-              formatDayLabel={formatYmdDisplay}
-              formatMoney={moneyNum}
-              days={series.map((d) => ({
-                label: d.date,
-                total: numFromApi(d.total),
-                shifts: Array.from({ length: data.shift_count }, (_, i) => {
-                  const shiftNo = i + 1;
-                  const sh = d.shifts.find((s) => s.shift_no === shiftNo);
-                  return {
-                    shift_no: shiftNo,
-                    amount: sh?.amount != null ? numFromApi(sh.amount) : null,
-                  };
-                }),
-              }))}
-            />
-          </div>
-        </section>
+          <p
+            className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl"
+            style={{ color: "var(--primary-600)" }}
+          >
+            {moneyFromApi(k.total_value)}
+          </p>
+          <dl className="mt-4 flex flex-col gap-2 border-t pt-3" style={{ borderColor: "var(--primary-200)" }}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                Promedio por día ({data.divisor_days})
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {moneyFromApi(k.avg_value_per_day)}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                vs período anterior
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {formatPct(k.vs_previous.value_pct)}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                Días llenos / vacíos
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {k.days_filled} / {k.days_empty}
+              </dd>
+            </div>
+          </dl>
+        </Panel>
+
+        <DayStaffBlock title="Mejor día" day={k.max_day} shiftCount={shiftCount} />
+        <DayStaffBlock title="Peor día" day={k.min_day} shiftCount={shiftCount} />
       </div>
 
-      <ContextRail>
-        <Section title="Totales del período">
-          <MetricList
-            items={[
-              { label: "Total caja", value: moneyFromApi(k.total_value) },
-              {
-                label: `Promedio por día (${data.divisor_days})`,
-                value: moneyFromApi(k.avg_value_per_day),
-              },
-              {
-                label: "Días llenos / vacíos",
-                value: `${k.days_filled} / ${k.days_empty}`,
-              },
-              {
-                label: "vs período anterior",
-                value: formatPct(k.vs_previous.value_pct),
-              },
-            ]}
+      <Panel>
+        <h3 className="text-base font-bold" style={{ color: "var(--primary-800)" }}>
+          Ventas por día
+        </h3>
+        <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
+          Cada barra se divide por turnos. Pasa el mouse por un bloque: valor de
+          ese turno y total del día.
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <StackedShiftBarChart
+            shiftCount={shiftCount}
+            formatDayLabel={formatYmdDisplay}
+            formatMoney={moneyNum}
+            days={series.map((d) => ({
+              label: d.date,
+              total: numFromApi(d.total),
+              shifts: Array.from({ length: shiftCount }, (_, i) => {
+                const shiftNo = i + 1;
+                const sh = d.shifts.find((s) => s.shift_no === shiftNo);
+                return {
+                  shift_no: shiftNo,
+                  amount: sh?.amount != null ? numFromApi(sh.amount) : null,
+                };
+              }),
+            }))}
           />
-        </Section>
+        </div>
+      </Panel>
 
-        <Section
-          title="Mejor y peor día"
-          hint="Quién cubrió cada turno de caja. Extra T2 solo en El principal; Extra T3 solo en T3."
-        >
-          <div className="flex flex-col gap-6">
-            <DayStaffBlock title="Mejor día" day={k.max_day} drogueriaId={drogueriaId} />
-            <DayStaffBlock title="Peor día" day={k.min_day} drogueriaId={drogueriaId} />
+      <div>
+        <h3 className="mb-3 text-base font-bold" style={{ color: "var(--primary-800)" }}>
+          Por turno
+        </h3>
+        {k.by_shift.length === 0 ? (
+          <p className="text-sm" style={{ color: "var(--primary-700)" }}>
+            Sin desglose por turno.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {k.by_shift.map((s) => (
+              <ShiftCard
+                key={s.shift_no}
+                shift={s}
+                shiftCount={shiftCount}
+                isYear={false}
+              />
+            ))}
           </div>
-        </Section>
-
-        <Section title="Por turno">
-          <ShiftBreakdown
-            shifts={k.by_shift}
-            drogueriaId={drogueriaId}
-            isYear={false}
-          />
-        </Section>
-      </ContextRail>
+        )}
+      </div>
     </div>
   );
 }
 
 function YearSalesBody({
   data,
-  drogueriaId,
   monthLabelsShort,
 }: {
   data: YearStats;
-  drogueriaId: number;
   monthLabelsShort: string[];
 }) {
   const k = data.sales!.kpis;
   const series = data.sales!.series;
+  const shiftCount = data.shift_count;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.9fr)]">
-      <div className="min-w-0">
-        <section
-          className="rounded-2xl border p-4 shadow-sm sm:p-5"
-          style={{
-            borderColor: "var(--primary-200)",
-            backgroundColor:
-              "color-mix(in srgb, var(--primary-600) 8%, var(--background))",
-          }}
-        >
-          <h3 className="text-base font-bold" style={{ color: "var(--primary-800)" }}>
-            Ventas por mes
-          </h3>
-          <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-            Las barras muestran el total de cada mes.
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Panel className="h-full">
+          <p
+            className="text-xs font-semibold uppercase tracking-wide"
+            style={{ color: "var(--primary-700)" }}
+          >
+            Total caja
           </p>
-          <div className="mt-3 overflow-x-auto">
-            <ValueBarChart
-              labels={series.map(
-                (d) => monthLabelsShort[d.month - 1] ?? String(d.month)
-              )}
-              values={series.map((d) => numFromApi(d.value))}
-              axisLabel="Mes"
-              ariaLabel="Gráfica de ventas de caja por mes"
-              formatPoint={(label, value) => `${label}: ${moneyNum(value)}`}
-            />
-          </div>
-        </section>
+          <p
+            className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl"
+            style={{ color: "var(--primary-600)" }}
+          >
+            {moneyFromApi(k.total_value)}
+          </p>
+          <dl className="mt-4 flex flex-col gap-2 border-t pt-3" style={{ borderColor: "var(--primary-200)" }}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                Promedio por mes ({data.divisor_months})
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {moneyFromApi(k.avg_value_per_month)}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                Mejor mes
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {formatExtremeMonth(k.best_month)}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                Peor mes
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {formatExtremeMonth(k.worst_month)}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+                vs año anterior
+              </dt>
+              <dd className="text-sm font-bold tabular-nums" style={{ color: "var(--foreground)" }}>
+                {formatPct(k.vs_previous.value_pct)}
+              </dd>
+            </div>
+          </dl>
+        </Panel>
+
+        <DayStaffBlock
+          title="Mejor día"
+          day={k.best_day ?? null}
+          shiftCount={shiftCount}
+        />
+        <DayStaffBlock
+          title="Peor día"
+          day={k.worst_day ?? null}
+          shiftCount={shiftCount}
+        />
       </div>
 
-      <ContextRail>
-        <Section title="Totales del período">
-          <MetricList
-            items={[
-              { label: "Total caja", value: moneyFromApi(k.total_value) },
-              {
-                label: `Promedio por mes (${data.divisor_months})`,
-                value: moneyFromApi(k.avg_value_per_month),
-              },
-              {
-                label: "Mejor mes",
-                value: formatExtremeMonth(k.best_month),
-              },
-              {
-                label: "Peor mes",
-                value: formatExtremeMonth(k.worst_month),
-              },
-              {
-                label: "vs año anterior",
-                value: formatPct(k.vs_previous.value_pct),
-              },
-            ]}
+      <Panel>
+        <h3 className="text-base font-bold" style={{ color: "var(--primary-800)" }}>
+          Ventas por mes
+        </h3>
+        <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
+          Las barras muestran el total de cada mes.
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <ValueBarChart
+            labels={series.map(
+              (d) => monthLabelsShort[d.month - 1] ?? String(d.month)
+            )}
+            values={series.map((d) => numFromApi(d.value))}
+            axisLabel="Mes"
+            ariaLabel="Gráfica de ventas de caja por mes"
+            formatPoint={(label, value) => `${label}: ${moneyNum(value)}`}
           />
-        </Section>
+        </div>
+      </Panel>
 
-        <Section
-          title="Mejor y peor día"
-          hint="Quién cubrió cada turno de caja. Extra T2 solo en El principal; Extra T3 solo en T3."
-        >
-          <div className="flex flex-col gap-6">
-            <DayStaffBlock
-              title="Mejor día"
-              day={k.best_day ?? null}
-              drogueriaId={drogueriaId}
-            />
-            <DayStaffBlock
-              title="Peor día"
-              day={k.worst_day ?? null}
-              drogueriaId={drogueriaId}
-            />
+      <div>
+        <h3 className="mb-3 text-base font-bold" style={{ color: "var(--primary-800)" }}>
+          Por turno
+        </h3>
+        {k.by_shift.length === 0 ? (
+          <p className="text-sm" style={{ color: "var(--primary-700)" }}>
+            Sin desglose por turno.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {k.by_shift.map((s) => (
+              <ShiftCard
+                key={s.shift_no}
+                shift={s}
+                shiftCount={shiftCount}
+                isYear
+              />
+            ))}
           </div>
-        </Section>
-
-        <Section title="Por turno">
-          <ShiftBreakdown
-            shifts={k.by_shift}
-            drogueriaId={drogueriaId}
-            isYear
-          />
-        </Section>
-      </ContextRail>
+        )}
+      </div>
     </div>
   );
 }

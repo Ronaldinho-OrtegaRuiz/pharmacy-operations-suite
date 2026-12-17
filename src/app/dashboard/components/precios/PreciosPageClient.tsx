@@ -1,5 +1,6 @@
 "use client";
 
+import ContentLoading from "@/components/ContentLoading";
 import { useToast } from "@/components/ToastProvider";
 import {
   openCompetitorSearchStream,
@@ -184,20 +185,15 @@ export default function PreciosPageClient() {
         </button>
       </form>
 
-      {loading && statusMsg ? (
-        <div
-          className="mt-4 rounded-xl border px-4 py-3 text-sm font-medium"
-          style={{
-            borderColor: "var(--primary-200)",
-            backgroundColor:
-              "color-mix(in srgb, var(--primary-600) 12%, var(--background))",
-            color: "var(--primary-800)",
-          }}
-          role="status"
-          aria-live="polite"
-        >
-          {statusMsg}
-          <span className="opacity-70"> · {elapsedSec}s</span>
+      {loading ? (
+        <div className="mt-6">
+          <ContentLoading
+            label={
+              statusMsg
+                ? `${statusMsg} · ${elapsedSec}s`
+                : `Buscando… ${elapsedSec}s`
+            }
+          />
         </div>
       ) : null}
 
