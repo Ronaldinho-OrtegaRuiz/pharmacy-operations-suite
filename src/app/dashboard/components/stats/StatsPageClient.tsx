@@ -369,7 +369,13 @@ export default function StatsPageClient() {
     metric === "nequi" ? nequiData != null : data != null;
 
   return (
-    <section aria-label="Estadísticas QR, Nequi, ventas y facturas" className="w-full max-w-5xl pb-8">
+    <section
+      aria-label="Estadísticas QR, Nequi, ventas y facturas"
+      className={[
+        "w-full pb-8",
+        metric === "sales" ? "max-w-7xl" : "max-w-5xl",
+      ].join(" ")}
+    >
       <h1
         className="text-2xl font-bold"
         style={{ color: "var(--primary-800)" }}
