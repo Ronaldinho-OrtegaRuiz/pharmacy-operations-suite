@@ -14,7 +14,8 @@ import {
   type Employee,
 } from "@/lib/employees";
 import {
-  addCalendarDaysToYmd,
+  firstYmdOfMonth,
+  lastYmdOfMonth,
   todayYmdInTz,
 } from "@/lib/payment-date-bounds";
 import {
@@ -22,6 +23,7 @@ import {
   getSchedule,
   putScheduleBulk,
   type ScheduleBulkItem,
+  type ScheduleExtraType,
   type ScheduleRange,
 } from "@/lib/schedule";
 import { canAccessStats } from "@/lib/stats-access";
@@ -36,30 +38,55 @@ import {
 } from "react";
 import ScheduleStoreTable from "./ScheduleStoreTable";
 
-const DAYS_BACK = 3;
-const DAYS_FORWARD = 10;
 const BULK_MAX = 100;
+
+const MONTH_NAMES_ES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+] as const;
 
 type PendingCell = {
   drogueria_id: number;
   work_date: string;
-  /** null = fila Extra (acompañante). */
+  /** null = fila extra (acompañante). */
   shift_no: number | null;
+  extra_type: ScheduleExtraType | null;
   employee_id: number | null;
 };
 
 function pendingKey(p: PendingCell): string {
-  if (p.shift_no == null) return `${p.drogueria_id}:${p.work_date}:extra`;
+  if (p.extra_type) {
+    return `${p.drogueria_id}:${p.work_date}:extra:${p.extra_type}`;
+  }
   return `${p.drogueria_id}:${p.work_date}:${p.shift_no}`;
 }
 
-function formatRangeLabel(from: string, to: string): string {
-  const fmt = (ymd: string) => {
-    const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!m) return ymd;
-    return `${m[3]}/${m[2]}`;
-  };
-  return `${fmt(from)} – ${fmt(to)}`;
+function monthYearLabel(ymd: string): string {
+  const year = Number(ymd.slice(0, 4));
+  const month = Number(ymd.slice(5, 7));
+  const name = MONTH_NAMES_ES[month - 1];
+  if (!name || !Number.isFinite(year)) return ymd;
+  return `${name} ${year}`;
+}
+
+function addCalendarMonthsToYmd(ymd: string, deltaMonths: number): string {
+  const year = Number(ymd.slice(0, 4));
+  const month = Number(ymd.slice(5, 7));
+  if (!Number.isFinite(year) || !Number.isFinite(month)) return ymd;
+  const dt = new Date(Date.UTC(year, month - 1 + deltaMonths, 1));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  return `${yy}-${mm}-01`;
 }
 
 function patchLocalCell(
@@ -93,27 +120,51 @@ function patchLocalCell(
 function patchLocalExtra(
   prev: ScheduleRange | null,
   workDate: string,
+  extraType: ScheduleExtraType,
   employee_id: number | null,
   employee: string | null
 ): ScheduleRange | null {
   if (!prev) return prev;
-  const days = prev.days.map((d) =>
-    d.date === workDate
-      ? { ...d, extra: { employee_id, employee } }
-      : d
-  );
+  const extra = { employee_id, employee };
+  const days = prev.days.map((d) => {
+    if (d.date !== workDate) return d;
+    return extraType === "t2"
+      ? { ...d, extra_t2: extra }
+      : { ...d, extra_t3: extra };
+  });
   return { ...prev, days };
+}
+
+function renameExtrasInDay(
+  day: ScheduleRange["days"][number],
+  employeeId: number,
+  employeeName: string
+) {
+  return {
+    extra_t2:
+      day.extra_t2.employee_id === employeeId
+        ? { ...day.extra_t2, employee: employeeName }
+        : day.extra_t2,
+    extra_t3:
+      day.extra_t3.employee_id === employeeId
+        ? { ...day.extra_t3, employee: employeeName }
+        : day.extra_t3,
+  };
 }
 
 export default function HorarioPageClient() {
   const router = useRouter();
   const toast = useToast();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrolledRangeRef = useRef<string | null>(null);
+  const forceScrollToTodayRef = useRef(true);
 
   const [sessionUser, setSessionUser] = useState<string | null | undefined>(
     undefined
   );
-  const [anchorYmd, setAnchorYmd] = useState(() => todayYmdInTz());
+  const [monthAnchorYmd, setMonthAnchorYmd] = useState(() =>
+    firstYmdOfMonth(todayYmdInTz())
+  );
   const [ricky, setRicky] = useState<ScheduleRange | null>(null);
   const [yessi, setYessi] = useState<ScheduleRange | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -130,16 +181,18 @@ export default function HorarioPageClient() {
     sessionUser !== undefined && canAccessStats(sessionUser);
 
   const dateFrom = useMemo(
-    () => addCalendarDaysToYmd(anchorYmd, -DAYS_BACK),
-    [anchorYmd]
+    () => firstYmdOfMonth(monthAnchorYmd),
+    [monthAnchorYmd]
   );
   const dateTo = useMemo(
-    () => addCalendarDaysToYmd(anchorYmd, DAYS_FORWARD),
-    [anchorYmd]
+    () => lastYmdOfMonth(monthAnchorYmd),
+    [monthAnchorYmd]
   );
   const today = todayYmdInTz();
   const dirty = pending.size > 0;
   const dirtyKeys = useMemo(() => new Set(pending.keys()), [pending]);
+  const currentMonthAnchor = firstYmdOfMonth(today);
+  const viewingCurrentMonth = dateFrom === currentMonthAnchor;
 
   useEffect(() => {
     setSessionUser(getAuthUsername());
@@ -225,11 +278,23 @@ export default function HorarioPageClient() {
 
   useEffect(() => {
     if (loading) return;
+    const rangeKey = `${dateFrom}:${dateTo}`;
+    const alreadyScrolled = scrolledRangeRef.current === rangeKey;
+    if (alreadyScrolled && !forceScrollToTodayRef.current) return;
+
+    if (today < dateFrom || today > dateTo) {
+      scrolledRangeRef.current = rangeKey;
+      forceScrollToTodayRef.current = false;
+      return;
+    }
+
     const root = scrollRef.current;
     if (!root) return;
     const nodes = root.querySelectorAll(
       `[data-schedule-day="${CSS.escape(today)}"]`
     );
+    if (nodes.length === 0) return;
+
     nodes.forEach((node) => {
       const el = node as HTMLElement;
       const parent = el.closest(".overflow-x-auto") as HTMLElement | null;
@@ -244,7 +309,9 @@ export default function HorarioPageClient() {
       const delta = elRect.left - parentRect.left - stickyW;
       parent.scrollBy({ left: delta, behavior: "smooth" });
     });
-  }, [loading, today, ricky, yessi]);
+    scrolledRangeRef.current = rangeKey;
+    forceScrollToTodayRef.current = false;
+  }, [loading, today, ricky, yessi, dateFrom, dateTo]);
 
   const queueChange = (
     drogueriaId: number,
@@ -257,6 +324,7 @@ export default function HorarioPageClient() {
       drogueria_id: drogueriaId,
       work_date: workDate,
       shift_no: shiftNo,
+      extra_type: null,
       employee_id: employeeId,
     };
     setPending((prev) => {
@@ -278,6 +346,7 @@ export default function HorarioPageClient() {
   const queueExtraChange = (
     drogueriaId: number,
     workDate: string,
+    extraType: ScheduleExtraType,
     employeeId: number | null,
     employeeName: string | null
   ) => {
@@ -285,6 +354,7 @@ export default function HorarioPageClient() {
       drogueria_id: drogueriaId,
       work_date: workDate,
       shift_no: null,
+      extra_type: extraType,
       employee_id: employeeId,
     };
     setPending((prev) => {
@@ -292,9 +362,15 @@ export default function HorarioPageClient() {
       next.set(pendingKey(item), item);
       return next;
     });
-    setYessi((prev) =>
-      patchLocalExtra(prev, workDate, employeeId, employeeName)
-    );
+    if (drogueriaId === DROGUERIA_RICKY_ID) {
+      setRicky((prev) =>
+        patchLocalExtra(prev, workDate, extraType, employeeId, employeeName)
+      );
+    } else {
+      setYessi((prev) =>
+        patchLocalExtra(prev, workDate, extraType, employeeId, employeeName)
+      );
+    }
   };
 
   const onAssign = (
@@ -319,17 +395,32 @@ export default function HorarioPageClient() {
     queueChange(drogueriaId, workDate, shiftNo, null, null);
   };
 
-  const onAssignExtra = (workDate: string, employeeId: number) => {
+  const onAssignExtra = (
+    drogueriaId: number,
+    workDate: string,
+    extraType: ScheduleExtraType,
+    employeeId: number
+  ) => {
     const emp = employees.find((e) => e.id === employeeId);
     if (!emp) {
       toast.show("Empleado no encontrado.", "error");
       return;
     }
-    queueExtraChange(DROGUERIA_YESSI_ID, workDate, employeeId, emp.name);
+    queueExtraChange(
+      drogueriaId,
+      workDate,
+      extraType,
+      employeeId,
+      emp.name
+    );
   };
 
-  const onClearExtra = (workDate: string) => {
-    queueExtraChange(DROGUERIA_YESSI_ID, workDate, null, null);
+  const onClearExtra = (
+    drogueriaId: number,
+    workDate: string,
+    extraType: ScheduleExtraType
+  ) => {
+    queueExtraChange(drogueriaId, workDate, extraType, null, null);
   };
 
   const onSave = async () => {
@@ -348,13 +439,13 @@ export default function HorarioPageClient() {
     const byStore = new Map<number, ScheduleBulkItem[]>();
     for (const item of pending.values()) {
       const list = byStore.get(item.drogueria_id) ?? [];
-      if (item.shift_no == null) {
+      if (item.extra_type) {
         list.push({
           work_date: item.work_date,
-          extra: true,
+          extra_type: item.extra_type,
           employee_id: item.employee_id,
         });
-      } else {
+      } else if (item.shift_no != null) {
         list.push({
           work_date: item.work_date,
           shift_no: item.shift_no,
@@ -408,6 +499,12 @@ export default function HorarioPageClient() {
     return window.confirm(
       "Hay cambios sin guardar. ¿Descartarlos y continuar?"
     );
+  };
+
+  const goToMonth = (nextAnchor: string, scrollToToday: boolean) => {
+    if (!confirmDiscardIfDirty()) return;
+    if (scrollToToday) forceScrollToTodayRef.current = true;
+    setMonthAnchorYmd(firstYmdOfMonth(nextAnchor));
   };
 
   const onCreate = async (e: FormEvent) => {
@@ -479,10 +576,7 @@ export default function HorarioPageClient() {
                 ? { ...s, employee: res.data.name }
                 : s
             ),
-            extra:
-              d.extra.employee_id === res.data.id
-                ? { ...d.extra, employee: res.data.name }
-                : d.extra,
+            ...renameExtrasInDay(d, res.data.id, res.data.name),
           })),
         };
       };
@@ -503,9 +597,9 @@ export default function HorarioPageClient() {
         Horario
       </h1>
       <p className="mt-1 text-sm" style={{ color: "var(--primary-700)" }}>
-        Ricky arriba y Yessi abajo. Hoy queda al centro del rango.
+        Ricky arriba y Yessi abajo. Se muestra el mes completo.
         {isAdmin
-          ? " Arrastra empleados y pulsa Guardar cuando termines. En Yessi hay fila Extra (10-12)."
+          ? " Arrastra empleados y pulsa Guardar cuando termines. En Yessi hay T2 EXTRA (6-10) y T3 EXTRA (10-12)."
           : " Solo lectura."}
       </p>
 
@@ -514,10 +608,7 @@ export default function HorarioPageClient() {
           type="button"
           disabled={loading || saving}
           onClick={() => {
-            if (!confirmDiscardIfDirty()) return;
-            setAnchorYmd((d) =>
-              addCalendarDaysToYmd(d, -(DAYS_BACK + DAYS_FORWARD + 1))
-            );
+            goToMonth(addCalendarMonthsToYmd(monthAnchorYmd, -1), false);
           }}
           className="h-9 rounded-xl border-2 px-3 text-sm font-semibold disabled:opacity-60"
           style={{
@@ -527,28 +618,24 @@ export default function HorarioPageClient() {
               "color-mix(in srgb, var(--primary-600) 10%, var(--background))",
           }}
         >
-          ← Anterior
+          ← Mes anterior
         </button>
         <button
           type="button"
-          disabled={loading || saving}
+          disabled={loading || saving || viewingCurrentMonth}
           onClick={() => {
-            if (!confirmDiscardIfDirty()) return;
-            setAnchorYmd(todayYmdInTz());
+            goToMonth(todayYmdInTz(), true);
           }}
           className="h-9 rounded-xl px-3 text-sm font-semibold text-white disabled:opacity-60"
           style={{ backgroundColor: "var(--primary-600)" }}
         >
-          Hoy
+          Mes actual
         </button>
         <button
           type="button"
           disabled={loading || saving}
           onClick={() => {
-            if (!confirmDiscardIfDirty()) return;
-            setAnchorYmd((d) =>
-              addCalendarDaysToYmd(d, DAYS_BACK + DAYS_FORWARD + 1)
-            );
+            goToMonth(addCalendarMonthsToYmd(monthAnchorYmd, 1), false);
           }}
           className="h-9 rounded-xl border-2 px-3 text-sm font-semibold disabled:opacity-60"
           style={{
@@ -558,13 +645,13 @@ export default function HorarioPageClient() {
               "color-mix(in srgb, var(--primary-600) 10%, var(--background))",
           }}
         >
-          Siguiente →
+          Mes siguiente →
         </button>
         <span
           className="text-sm font-semibold"
           style={{ color: "var(--primary-700)" }}
         >
-          {formatRangeLabel(dateFrom, dateTo)}
+          {monthYearLabel(dateFrom)}
         </span>
         <button
           type="button"
@@ -717,6 +804,12 @@ export default function HorarioPageClient() {
           onClear={(date, shift) =>
             onClear(DROGUERIA_RICKY_ID, date, shift)
           }
+          onAssignExtra={(date, extraType, empId) =>
+            onAssignExtra(DROGUERIA_RICKY_ID, date, extraType, empId)
+          }
+          onClearExtra={(date, extraType) =>
+            onClearExtra(DROGUERIA_RICKY_ID, date, extraType)
+          }
         />
         <ScheduleStoreTable
           title="Drogueria Yessi 24H"
@@ -731,8 +824,12 @@ export default function HorarioPageClient() {
           onClear={(date, shift) =>
             onClear(DROGUERIA_YESSI_ID, date, shift)
           }
-          onAssignExtra={onAssignExtra}
-          onClearExtra={onClearExtra}
+          onAssignExtra={(date, extraType, empId) =>
+            onAssignExtra(DROGUERIA_YESSI_ID, date, extraType, empId)
+          }
+          onClearExtra={(date, extraType) =>
+            onClearExtra(DROGUERIA_YESSI_ID, date, extraType)
+          }
         />
       </div>
     </section>

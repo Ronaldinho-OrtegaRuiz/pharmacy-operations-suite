@@ -18,10 +18,13 @@ export type ScheduleExtra = {
   employee: string | null;
 };
 
+export type ScheduleExtraType = "t2" | "t3";
+
 export type ScheduleDay = {
   date: string;
   shifts: ScheduleShiftCell[];
-  extra: ScheduleExtra;
+  extra_t2: ScheduleExtra;
+  extra_t3: ScheduleExtra;
 };
 
 export type ScheduleRange = {
@@ -31,7 +34,7 @@ export type ScheduleRange = {
   days: ScheduleDay[];
 };
 
-/** Turno: shift_no. Extra: extra true sin shift_no. */
+/** Turno: shift_no. Extra: extra_type t2 o t3. */
 export type ScheduleBulkItem =
   | {
       work_date: string;
@@ -40,12 +43,34 @@ export type ScheduleBulkItem =
     }
   | {
       work_date: string;
-      extra: true;
+      extra_type: ScheduleExtraType;
       employee_id: number | null;
     };
 
 export function apiErrorMessage(body: unknown, fallback: string): string {
   return detailFromBody(body) ?? fallback;
+}
+
+export function emptyScheduleExtra(): ScheduleExtra {
+  return { employee_id: null, employee: null };
+}
+
+export function extraFromDay(
+  day: ScheduleDay | undefined,
+  extraType: ScheduleExtraType
+): ScheduleExtra {
+  if (!day) return emptyScheduleExtra();
+  return extraType === "t2" ? day.extra_t2 : day.extra_t3;
+}
+
+export function scheduleHasAssignedExtras(
+  schedule: ScheduleRange | null
+): boolean {
+  if (!schedule) return false;
+  return schedule.days.some(
+    (d) =>
+      d.extra_t2.employee_id != null || d.extra_t3.employee_id != null
+  );
 }
 
 function asYmd(value: unknown): string | null {
@@ -93,7 +118,7 @@ function parseShiftCell(raw: unknown): ScheduleShiftCell | null {
 
 function parseExtra(raw: unknown): ScheduleExtra {
   if (!raw || typeof raw !== "object") {
-    return { employee_id: null, employee: null };
+    return emptyScheduleExtra();
   }
   const o = raw as Record<string, unknown>;
   const employee_id =
@@ -120,7 +145,12 @@ function parseScheduleDay(raw: unknown): ScheduleDay | null {
     .map(parseShiftCell)
     .filter((x): x is ScheduleShiftCell => x != null)
     .sort((a, b) => a.shift_no - b.shift_no);
-  return { date, shifts, extra: parseExtra(o.extra) };
+  return {
+    date,
+    shifts,
+    extra_t2: parseExtra(o.extra_t2),
+    extra_t3: parseExtra(o.extra_t3),
+  };
 }
 
 export function parseScheduleRange(raw: unknown): ScheduleRange | null {
@@ -252,16 +282,17 @@ export async function deleteScheduleCell(params: {
   return { ok: true, data };
 }
 
-/** PUT /schedule/{drogueria_id}/{fecha}/extra { employee_id } */
+/** PUT /schedule/{drogueria_id}/{fecha}/extra/{t2|t3} { employee_id } */
 export async function putScheduleExtra(params: {
   drogueria_id: number;
   work_date: string;
+  extra_type: ScheduleExtraType;
   employee_id: number;
 }): Promise<
   | { ok: true; data: ScheduleDay }
   | { ok: false; status: number; body: unknown }
 > {
-  const url = `${getApiBaseUrl()}/schedule/${params.drogueria_id}/${params.work_date}/extra`;
+  const url = `${getApiBaseUrl()}/schedule/${params.drogueria_id}/${params.work_date}/extra/${params.extra_type}`;
   const res = await fetchWithAuth(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -285,15 +316,16 @@ export async function putScheduleExtra(params: {
   return { ok: true, data };
 }
 
-/** DELETE /schedule/{drogueria_id}/{fecha}/extra */
+/** DELETE /schedule/{drogueria_id}/{fecha}/extra/{t2|t3} */
 export async function deleteScheduleExtra(params: {
   drogueria_id: number;
   work_date: string;
+  extra_type: ScheduleExtraType;
 }): Promise<
   | { ok: true; data: ScheduleDay }
   | { ok: false; status: number; body: unknown }
 > {
-  const url = `${getApiBaseUrl()}/schedule/${params.drogueria_id}/${params.work_date}/extra`;
+  const url = `${getApiBaseUrl()}/schedule/${params.drogueria_id}/${params.work_date}/extra/${params.extra_type}`;
   const res = await fetchWithAuth(url, { method: "DELETE" });
   let body: unknown = {};
   try {
