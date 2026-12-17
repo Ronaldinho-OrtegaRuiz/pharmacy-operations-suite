@@ -3,6 +3,29 @@
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 
+/** Animaciones de entrada para gráficas (sin cambiar colores ni leyenda). */
+const CHART_MOTION_CSS = `
+@keyframes stats-bar-rise {
+  from { transform: scaleY(0); opacity: 0.35; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@keyframes stats-line-draw {
+  from { stroke-dashoffset: 1400; opacity: 0.4; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes stats-point-in {
+  from { opacity: 0; r: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; }
+}
+`;
+
+function ChartMotionStyles() {
+  return <style>{CHART_MOTION_CSS}</style>;
+}
+
 const W = 720;
 const H = 260;
 const PAD_L = 36;
@@ -99,6 +122,7 @@ export function PaymentsLineChart({
 
   return (
     <div className="relative w-full min-w-0">
+      <ChartMotionStyles />
       <ChartTooltipPortal tip={tip} />
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -155,8 +179,13 @@ export function PaymentsLineChart({
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
+          style={{
+            strokeDasharray: 1400,
+            strokeDashoffset: 0,
+            animation: "stats-line-draw 0.9s ease-out both",
+          }}
         />
-        {points.map((p) => (
+        {points.map((p, idx) => (
           <circle
             key={p.label}
             cx={p.x}
@@ -166,6 +195,9 @@ export function PaymentsLineChart({
             stroke="var(--background)"
             strokeWidth={1.5}
             className="cursor-pointer"
+            style={{
+              animation: `stats-point-in 0.35s ease-out ${0.05 * idx + 0.35}s both`,
+            }}
             onMouseEnter={(e) =>
               setTip({
                 clientX: e.clientX,
@@ -224,6 +256,7 @@ export function ValueBarChart({
 
   return (
     <div className="relative w-full min-w-0">
+      <ChartMotionStyles />
       <ChartTooltipPortal tip={tip} />
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -251,16 +284,21 @@ export function ValueBarChart({
           const x = PAD_L + i * (barW + gap);
           const y = PAD_T + innerH - h;
           const label = labels[i] ?? String(i + 1);
+          const barH = Math.max(h, sum > 0 ? 2 : 0);
           return (
             <rect
               key={label}
               x={x}
               y={y}
               width={barW}
-              height={Math.max(h, sum > 0 ? 2 : 0)}
+              height={barH}
               rx={2}
               fill={sum > 0 ? "var(--primary-500)" : "var(--primary-100)"}
               className="cursor-pointer"
+              style={{
+                transformOrigin: `${x + barW / 2}px ${PAD_T + innerH}px`,
+                animation: `stats-bar-rise 0.45s ease-out ${Math.min(i * 0.02, 0.4)}s both`,
+              }}
               onMouseEnter={(e) =>
                 setTip({
                   clientX: e.clientX,
@@ -339,6 +377,7 @@ export function StackedShiftBarChart({
 
   return (
     <div className="relative w-full min-w-0">
+      <ChartMotionStyles />
       <ChartTooltipPortal tip={tip} />
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -413,6 +452,10 @@ export function StackedShiftBarChart({
                   height={seg.h}
                   fill={seg.fill}
                   className="cursor-pointer"
+                  style={{
+                    transformOrigin: `${x + barW / 2}px ${PAD_T + innerH}px`,
+                    animation: `stats-bar-rise 0.5s ease-out ${Math.min(i * 0.025, 0.45)}s both`,
+                  }}
                   onMouseEnter={(e) =>
                     setTip({
                       clientX: e.clientX,
