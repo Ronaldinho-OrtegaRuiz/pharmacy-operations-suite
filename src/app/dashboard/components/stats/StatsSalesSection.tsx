@@ -15,6 +15,7 @@ import {
   extraLineForShift,
   formatExtremeMonth,
   formatPct,
+  formatSharePct,
   formatYmdDisplay,
   formatYmdShort,
   moneyFromApi,
@@ -243,9 +244,10 @@ function ShiftCard({
   isYear: boolean;
 }) {
   const hours = shiftHoursShort(shift.shift_no, shiftCount);
+  const pctLabel = formatSharePct(shift.pct);
   return (
     <Panel className="h-full">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-bold" style={{ color: "var(--primary-800)" }}>
             {shiftCoverageLabel(shift.shift_no, shiftCount)}
@@ -259,17 +261,50 @@ function ShiftCard({
             </p>
           ) : null}
         </div>
-        <p
-          className="text-base font-bold tabular-nums"
-          style={{ color: "var(--primary-600)" }}
-        >
-          {moneyFromApi(shift.total)}
-        </p>
+        <div className="text-right">
+          <p
+            className="text-base font-bold tabular-nums sm:text-lg"
+            style={{ color: "var(--primary-600)" }}
+          >
+            {moneyFromApi(shift.total)}
+          </p>
+          {shift.pct != null && pctLabel !== "—" ? (
+            <p
+              className="mt-0.5 text-sm font-bold tabular-nums"
+              style={{ color: "var(--foreground)" }}
+            >
+              {pctLabel}
+            </p>
+          ) : null}
+        </div>
       </div>
-      <p className="mt-1 text-xs font-medium" style={{ color: "var(--primary-700)" }}>
-        {shift.avg != null ? `Prom. ${moneyFromApi(shift.avg)}` : "Prom. —"}
-        {` · ${shift.filled_days} día${shift.filled_days === 1 ? "" : "s"}`}
-      </p>
+      <dl
+        className="mt-3 flex flex-col gap-1.5 border-t pt-3"
+        style={{ borderColor: "var(--primary-200)" }}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+            Promedio por jornada
+          </dt>
+          <dd
+            className="text-sm font-bold tabular-nums"
+            style={{ color: "var(--foreground)" }}
+          >
+            {shift.avg != null ? moneyFromApi(shift.avg) : "—"}
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <dt className="text-xs font-semibold" style={{ color: "var(--primary-700)" }}>
+            Días con venta
+          </dt>
+          <dd
+            className="text-sm font-bold tabular-nums"
+            style={{ color: "var(--foreground)" }}
+          >
+            {shift.filled_days}
+          </dd>
+        </div>
+      </dl>
       <div className="mt-3 grid grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-2" style={{ borderColor: "var(--primary-200)" }}>
         <ShiftDayLine
           label="Mejor día"
