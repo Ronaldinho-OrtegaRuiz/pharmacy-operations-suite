@@ -1,5 +1,7 @@
 /** Chime (opción 4: Do–Mi–Sol) al llegar un pago QR por WebSocket. */
 
+import { speakPaymentArrival, unlockPaymentVoice } from "@/lib/payment-voice";
+
 const CHIME_SRC = "/sounds/chime.wav";
 
 let audio: HTMLAudioElement | null = null;
@@ -16,6 +18,7 @@ function getAudio(): HTMLAudioElement | null {
 
 /** El navegador bloquea audio hasta un clic/tecla. Armar el elemento en ese gesto. */
 export function unlockQrPaymentSound(): void {
+  unlockPaymentVoice();
   if (unlocked) return;
   const el = getAudio();
   if (!el) return;
@@ -47,4 +50,27 @@ export function playQrPaymentSound(): void {
   void el.play().catch(() => {
     // Autoplay bloqueado hasta que haya un gesto en la página.
   });
+}
+
+/**
+ * Chime + voz: «Llegó un pago de …» con `payment.value` del WebSocket.
+ * Habla al terminar el chime (o tras un tope corto si `ended` no dispara).
+ */
+export function announceQrPayment(valueRaw: string): void {
+  const el = getAudio();
+  let spoken = false;
+  const speakOnce = () => {
+    if (spoken) return;
+    spoken = true;
+    speakPaymentArrival(valueRaw);
+  };
+
+  if (el) {
+    el.addEventListener("ended", speakOnce, { once: true });
+    window.setTimeout(speakOnce, 1800);
+  } else {
+    speakOnce();
+  }
+
+  playQrPaymentSound();
 }

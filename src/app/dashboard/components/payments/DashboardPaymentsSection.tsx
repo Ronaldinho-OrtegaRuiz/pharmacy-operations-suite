@@ -17,6 +17,7 @@ import {
   type PaymentsQueryParams,
 } from "@/lib/payments";
 import {
+  announceQrPayment,
   playQrPaymentSound,
   unlockQrPaymentSound,
 } from "@/lib/qr-payment-sound";
@@ -229,9 +230,20 @@ export default function DashboardPaymentsSection() {
 
     ws.onmessage = (ev) => {
       try {
-        const data = JSON.parse(ev.data as string) as { type?: string };
+        const data = JSON.parse(ev.data as string) as {
+          type?: string;
+          payment?: { value?: string | null };
+        };
         if (data?.type === "new_payment") {
-          playQrPaymentSound();
+          const valueRaw =
+            typeof data.payment?.value === "string"
+              ? data.payment.value.trim()
+              : "";
+          if (valueRaw) {
+            announceQrPayment(valueRaw);
+          } else {
+            playQrPaymentSound();
+          }
           void loadRef.current?.();
         }
       } catch {
