@@ -133,6 +133,8 @@ export type YearInvoices = {
 export type ShiftKpi = {
   shift_no: number;
   total: string;
+  /** Participación del turno sobre el total del período (p. ej. "44.75"). */
+  pct: string | null;
   avg: string | null;
   filled_days: number;
   best_day?: SalesShiftDay;
@@ -822,9 +824,11 @@ function parseShiftKpi(raw: unknown): ShiftKpi | null {
   if (total == null) return null;
   const avg = o.avg == null ? null : asMoneyString(o.avg);
   if (o.avg != null && avg == null) return null;
+  const pct = "pct" in o ? asPct(o.pct) : null;
   return {
     shift_no: o.shift_no,
     total,
+    pct,
     avg,
     filled_days: typeof o.filled_days === "number" ? o.filled_days : 0,
     best_day: "best_day" in o ? parseSalesShiftDay(o.best_day) : undefined,

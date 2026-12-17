@@ -45,6 +45,17 @@ export function formatPct(raw: string | null | undefined): string {
   })}%`;
 }
 
+/** Porcentaje de participación (sin signo +/−). */
+export function formatSharePct(raw: string | null | undefined): string {
+  if (raw == null || raw === "") return "—";
+  const n = Number.parseFloat(raw);
+  if (!Number.isFinite(n)) return "—";
+  return `${n.toLocaleString("es-CO", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`;
+}
+
 export function formatYmdDisplay(ymd: string): string {
   const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return ymd;
@@ -153,13 +164,13 @@ export function extrasLine(
   extraT3: SalesStaff | null | undefined
 ): string | null {
   if (!extraT2 && !extraT3) return null;
-  return `Extra T2: ${staffFrom(extraT2)} · Extra T3: ${staffFrom(extraT3)}`;
+  return `Acompañante T2: ${staffFrom(extraT2)} · Acompañante T3: ${staffFrom(extraT3)}`;
 }
 
 /**
- * Extras solo en el bloque de caja que corresponde al turno lógico:
- * Extra T2 → Tarde (slot 3 en Yessi / slot 2 en Ricky);
- * Extra T3 → 10–12 (slot 4 en Yessi). Madrugada y Mañana sin extra.
+ * Acompañantes solo en el bloque de caja del turno lógico:
+ * T2 → Tarde (slot 3 en Yessi / slot 2 en Ricky);
+ * T3 → 10–12 (slot 4 en Yessi). Madrugada y Mañana sin acompañante.
  */
 export function extraLineForShift(
   shiftNo: number,
@@ -169,15 +180,15 @@ export function extraLineForShift(
 ): string | null {
   if (shiftCount <= 2) {
     if (shiftNo === 2 && extraT2) {
-      return `Extra T2: ${staffFrom(extraT2)}`;
+      return `Acompañante T2: ${staffFrom(extraT2)}`;
     }
     return null;
   }
   if (shiftNo === 3 && extraT2) {
-    return `Extra T2: ${staffFrom(extraT2)}`;
+    return `Acompañante T2: ${staffFrom(extraT2)}`;
   }
   if (shiftNo === 4 && extraT3) {
-    return `Extra T3: ${staffFrom(extraT3)}`;
+    return `Acompañante T3: ${staffFrom(extraT3)}`;
   }
   return null;
 }
