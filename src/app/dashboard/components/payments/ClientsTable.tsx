@@ -199,7 +199,7 @@ export default function ClientsTable({
                         fontWeight: 600,
                       }}
                     >
-                      {r.client}
+                      {r.client.toLocaleUpperCase("es-CO")}
                     </td>
                     <td
                       style={{

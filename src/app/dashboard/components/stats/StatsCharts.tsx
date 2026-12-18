@@ -1,6 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
 /** Animaciones de entrada para gráficas (sin cambiar colores ni leyenda). */
@@ -18,7 +24,9 @@ const CHART_MOTION_CSS = `
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; }
+  .stats-chart-motion * {
+    animation: none !important;
+  }
 }
 `;
 
@@ -32,6 +40,60 @@ const PAD_L = 36;
 const PAD_R = 12;
 const PAD_T = 16;
 const PAD_B = 28;
+
+/**
+ * Monta la gráfica (y su animación) solo cuando ≥40% del bloque es visible.
+ * Una sola vez; si el usuario prefiere menos movimiento, igual se muestra al cruzar el umbral.
+ */
+function useChartReveal(threshold = 0.4) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || ready) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= threshold) {
+          setReady(true);
+          io.disconnect();
+        }
+      },
+      { threshold: [0, threshold, 1] }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ready, threshold]);
+
+  return { ref, ready };
+}
+
+function ChartReveal({
+  children,
+  className = "relative w-full min-w-0",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const { ref, ready } = useChartReveal(0.4);
+
+  return (
+    <div ref={ref} className={className}>
+      {ready ? (
+        <div className="stats-chart-motion">{children}</div>
+      ) : (
+        <div
+          className="w-full"
+          style={{ aspectRatio: `${W} / ${H}` }}
+          aria-hidden
+        />
+      )}
+    </div>
+  );
+}
 
 type TipViewport = {
   clientX: number;
@@ -121,7 +183,7 @@ export function PaymentsLineChart({
   }
 
   return (
-    <div className="relative w-full min-w-0">
+    <ChartReveal>
       <ChartMotionStyles />
       <ChartTooltipPortal tip={tip} />
       <svg
@@ -226,7 +288,7 @@ export function PaymentsLineChart({
           {axisLabel}
         </text>
       </svg>
-    </div>
+    </ChartReveal>
   );
 }
 
@@ -255,7 +317,7 @@ export function ValueBarChart({
   const barW = n > 0 ? Math.max(2, (innerW - gap * (n - 1)) / n) : 0;
 
   return (
-    <div className="relative w-full min-w-0">
+    <ChartReveal>
       <ChartMotionStyles />
       <ChartTooltipPortal tip={tip} />
       <svg
@@ -328,7 +390,7 @@ export function ValueBarChart({
           {axisLabel}
         </text>
       </svg>
-    </div>
+    </ChartReveal>
   );
 }
 
@@ -376,7 +438,7 @@ export function StackedShiftBarChart({
   const barW = n > 0 ? Math.max(2, (innerW - gap * (n - 1)) / n) : 0;
 
   return (
-    <div className="relative w-full min-w-0">
+    <ChartReveal>
       <ChartMotionStyles />
       <ChartTooltipPortal tip={tip} />
       <svg
@@ -505,6 +567,6 @@ export function StackedShiftBarChart({
           </span>
         ))}
       </div>
-    </div>
+    </ChartReveal>
   );
 }

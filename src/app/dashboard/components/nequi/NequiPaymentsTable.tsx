@@ -173,7 +173,7 @@ export default function NequiPaymentsTable({
                       }}
                       title={r.raw_text ?? undefined}
                     >
-                      {r.client}
+                      {r.client.toLocaleUpperCase("es-CO")}
                     </td>
                     <td
                       style={{
