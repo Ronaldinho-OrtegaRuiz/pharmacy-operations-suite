@@ -1,17 +1,14 @@
 "use client";
 
-import { registerApiRequestLoadingBridge } from "@/lib/api-request-loading";
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
-export type ToastVariant = "success" | "error" | "info" | "loading";
+export type ToastVariant = "success" | "error" | "info";
 
 type ToastItem = {
   id: number;
@@ -59,30 +56,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(() => ({ show }), [show]);
 
-  /** Toast persistente con spinner mientras haya peticiones al API en curso. */
-  const loadingDismissRef = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    registerApiRequestLoadingBridge({
-      onLoadingStart: () => {
-        if (loadingDismissRef.current) return;
-        loadingDismissRef.current = show(
-          "Cargando respuesta…",
-          "loading",
-          { persistent: true }
-        );
-      },
-      onLoadingEnd: () => {
-        loadingDismissRef.current?.();
-        loadingDismissRef.current = null;
-      },
-    });
-    return () => {
-      registerApiRequestLoadingBridge(null);
-      loadingDismissRef.current?.();
-      loadingDismissRef.current = null;
-    };
-  }, [show]);
-
   return (
     <ToastContext.Provider value={value}>
       {children}
@@ -99,12 +72,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                 : t.variant === "error"
                   ? "border-red-200 bg-red-50 text-red-800"
-                  : t.variant === "loading"
-                    ? "border-[color:var(--primary-300)] bg-white text-zinc-900"
-                    : "border-[color:var(--primary-200)] bg-white text-zinc-900"
+                  : "border-[color:var(--primary-200)] bg-white text-zinc-900"
             }`}
             style={
-              t.variant === "info" || t.variant === "loading"
+              t.variant === "info"
                 ? {
                     boxShadow:
                       "0 12px 40px -18px color-mix(in srgb, var(--primary-600) 40%, transparent)",
@@ -112,12 +83,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 : undefined
             }
           >
-            {t.variant === "loading" ? (
-              <span
-                className="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[color:var(--primary-200)] border-t-[color:var(--primary-600)]"
-                aria-hidden
-              />
-            ) : null}
             <span className="min-w-0 flex-1 font-medium leading-snug">{t.message}</span>
           </div>
         ))}

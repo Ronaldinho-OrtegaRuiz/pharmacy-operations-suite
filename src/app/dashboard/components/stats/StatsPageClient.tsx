@@ -244,7 +244,7 @@ export default function StatsPageClient() {
   const currentYear = Number(today.slice(0, 4));
   const currentMonth = Number(today.slice(5, 7));
 
-  const [metric, setMetric] = useState<StatsMetric>("qr");
+  const [metric, setMetric] = useState<StatsMetric>("sales");
   const [period, setPeriod] = useState<StatsPeriod>("month");
   const [month, setMonth] = useState(currentMonth);
   const [year, setYear] = useState(currentYear);
@@ -402,9 +402,9 @@ export default function StatsPageClient() {
           disabled={loading}
           onChange={setMetric}
           options={[
+            { id: "sales", label: "Ventas" },
             { id: "qr", label: "Pagos QR" },
             { id: "nequi", label: "Pagos Nequi" },
-            { id: "sales", label: "Ventas" },
             { id: "invoices", label: "Facturas" },
             { id: "employees", label: "Empleados" },
           ]}
