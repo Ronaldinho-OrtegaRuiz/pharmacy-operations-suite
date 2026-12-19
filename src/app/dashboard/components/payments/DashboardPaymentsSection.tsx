@@ -1,7 +1,7 @@
 "use client";
 
 import { useToast } from "@/components/ToastProvider";
-import { getAuthUsername, getToken, removeToken } from "@/lib/auth-storage";
+import { getAuthUsername, removeToken } from "@/lib/auth-storage";
 import { formatValorCOPTable } from "@/lib/money-format";
 import {
   clampPaymentsDateQueryPart,
@@ -12,15 +12,10 @@ import { canAccessStats } from "@/lib/stats-access";
 import {
   detailFromBody,
   getPayments,
-  getPaymentsWebSocketUrl,
   type PaymentItem,
   type PaymentsQueryParams,
 } from "@/lib/payments";
-import {
-  announceQrPayment,
-  playQrPaymentSound,
-  unlockQrPaymentSound,
-} from "@/lib/qr-payment-sound";
+import { QR_NEW_PAYMENT_EVENT } from "@/lib/payments-live";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ClientsTable from "./ClientsTable";
@@ -208,51 +203,12 @@ export default function DashboardPaymentsSection() {
   }, [loadPayments]);
 
   useEffect(() => {
-    const onGesture = () => unlockQrPaymentSound();
-    window.addEventListener("pointerdown", onGesture, { passive: true });
-    window.addEventListener("keydown", onGesture);
-    return () => {
-      window.removeEventListener("pointerdown", onGesture);
-      window.removeEventListener("keydown", onGesture);
+    const onNewPayment = () => {
+      void loadRef.current?.();
     };
-  }, []);
-
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
-
-    let ws: WebSocket;
-    try {
-      ws = new WebSocket(getPaymentsWebSocketUrl(token));
-    } catch {
-      return;
-    }
-
-    ws.onmessage = (ev) => {
-      try {
-        const data = JSON.parse(ev.data as string) as {
-          type?: string;
-          payment?: { value?: string | null };
-        };
-        if (data?.type === "new_payment") {
-          const valueRaw =
-            typeof data.payment?.value === "string"
-              ? data.payment.value.trim()
-              : "";
-          if (valueRaw) {
-            announceQrPayment(valueRaw);
-          } else {
-            playQrPaymentSound();
-          }
-          void loadRef.current?.();
-        }
-      } catch {
-        // ignorar frames no JSON
-      }
-    };
-
+    window.addEventListener(QR_NEW_PAYMENT_EVENT, onNewPayment);
     return () => {
-      ws.close();
+      window.removeEventListener(QR_NEW_PAYMENT_EVENT, onNewPayment);
     };
   }, []);
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import PaymentsLiveListener from "../payments/PaymentsLiveListener";
 import DashboardSidebar from "./DashboardSidebar";
 
 export default function DashboardShell({
@@ -15,6 +16,7 @@ export default function DashboardShell({
       className="flex h-dvh max-h-dvh min-h-0 flex-col overflow-hidden bg-gradient-to-b from-[color:var(--primary-50)] via-[color:var(--background)] to-[color:var(--background)]"
       style={{ overflowX: "hidden" }}
     >
+      <PaymentsLiveListener />
       {/* Botón hamburger (solo móvil) */}
       <button
         type="button"
