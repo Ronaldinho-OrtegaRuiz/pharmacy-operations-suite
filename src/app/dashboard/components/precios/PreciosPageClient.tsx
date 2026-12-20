@@ -135,8 +135,6 @@ export default function PreciosPageClient() {
     runSearch(q);
   };
 
-  const showFilters = meta != null || slices.length > 0;
-
   return (
     <section
       aria-label="Referencia de precios competencia"
@@ -185,6 +183,35 @@ export default function PreciosPageClient() {
         </button>
       </form>
 
+      <div className="mt-5 flex w-full max-w-3xl flex-col gap-3 sm:flex-row">
+        <label
+          className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold"
+          style={{ color: "var(--primary-800)" }}
+        >
+          Filtro dosis (cliente)
+          <input
+            value={doseFilter}
+            onChange={(e) => setDoseFilter(e.target.value)}
+            placeholder="Ej. 500"
+            className={inputClass}
+            style={inputStyle}
+          />
+        </label>
+        <label
+          className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold"
+          style={{ color: "var(--primary-800)" }}
+        >
+          Filtro lab (AG / MK / nombre)
+          <input
+            value={labFilter}
+            onChange={(e) => setLabFilter(e.target.value)}
+            placeholder="Ej. AG"
+            className={inputClass}
+            style={inputStyle}
+          />
+        </label>
+      </div>
+
       {loading ? (
         <div className="mt-6">
           <ContentLoading
@@ -194,37 +221,6 @@ export default function PreciosPageClient() {
                 : `Buscando… ${elapsedSec}s`
             }
           />
-        </div>
-      ) : null}
-
-      {showFilters ? (
-        <div className="mt-5 flex w-full max-w-3xl flex-col gap-3 sm:flex-row">
-          <label
-            className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold"
-            style={{ color: "var(--primary-800)" }}
-          >
-            Filtro dosis (cliente)
-            <input
-              value={doseFilter}
-              onChange={(e) => setDoseFilter(e.target.value)}
-              placeholder="Ej. 500"
-              className={inputClass}
-              style={inputStyle}
-            />
-          </label>
-          <label
-            className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold"
-            style={{ color: "var(--primary-800)" }}
-          >
-            Filtro lab (AG / MK / nombre)
-            <input
-              value={labFilter}
-              onChange={(e) => setLabFilter(e.target.value)}
-              placeholder="Ej. AG"
-              className={inputClass}
-              style={inputStyle}
-            />
-          </label>
         </div>
       ) : null}
 
