@@ -224,18 +224,15 @@ export default function PreciosPageClient() {
         </div>
       ) : null}
 
-      {meta ? (
+      {labFilter.trim().toLowerCase() === "ag" ||
+      labFilter.trim().toLowerCase() === "mk" ? (
         <p
           className="mt-3 text-xs font-medium"
           style={{ color: "var(--primary-700)" }}
         >
-          Consulta: “{meta.q}” · en sitios: “{meta.q_site}”
           {labFilter.trim().toLowerCase() === "ag"
-            ? " · AG incluye Lafrancol"
-            : ""}
-          {labFilter.trim().toLowerCase() === "mk"
-            ? " · MK incluye Tecnoquímicas"
-            : ""}
+            ? "AG incluye Lafrancol"
+            : "MK incluye Tecnoquímicas"}
         </p>
       ) : null}
 
