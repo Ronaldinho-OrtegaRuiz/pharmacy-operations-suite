@@ -55,6 +55,15 @@ function yearFromYmd(ymd: string): number {
   return Number.isFinite(y) ? y : new Date().getFullYear();
 }
 
+const selectClass =
+  "h-9 min-w-[7.5rem] cursor-pointer rounded-lg border-2 px-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[color:var(--primary-400)] disabled:cursor-not-allowed disabled:opacity-60";
+
+const selectStyle = {
+  borderColor: "var(--primary-400)",
+  color: "var(--foreground)",
+  backgroundColor: "color-mix(in srgb, var(--primary-600) 14%, var(--background))",
+} as const;
+
 export default function SalesPageClient() {
   const router = useRouter();
   const toast = useToast();
@@ -66,6 +75,9 @@ export default function SalesPageClient() {
   const [specificDate, setSpecificDate] = useState(() => todayYmdInTz());
   const [selectedMonth, setSelectedMonth] = useState(() =>
     monthFromYmd(todayYmdInTz())
+  );
+  const [selectedYear, setSelectedYear] = useState(() =>
+    yearFromYmd(todayYmdInTz())
   );
 
   const [loading, setLoading] = useState(true);
@@ -81,7 +93,9 @@ export default function SalesPageClient() {
   useEffect(() => {
     const user = getAuthUsername();
     if (canAccessStats(user)) {
-      setSelectedMonth(monthFromYmd(todayYmdInTz()));
+      const today = todayYmdInTz();
+      setSelectedMonth(monthFromYmd(today));
+      setSelectedYear(yearFromYmd(today));
     } else if (user) {
       const { min, max } = nonAdminDateBounds();
       setSpecificDate((s) => clampYmd(s || max, min, max));
@@ -99,8 +113,7 @@ export default function SalesPageClient() {
     let from = specificDate;
     let to = specificDate;
     if (isAdmin) {
-      const year = yearFromYmd(todayYmdInTz());
-      const bounds = ymdBoundsForMonth(year, selectedMonth);
+      const bounds = ymdBoundsForMonth(selectedYear, selectedMonth);
       from = bounds.from;
       to = bounds.to;
     }
@@ -168,6 +181,7 @@ export default function SalesPageClient() {
     isAdmin,
     restrictDates,
     selectedMonth,
+    selectedYear,
     specificDate,
   ]);
 
@@ -200,6 +214,13 @@ export default function SalesPageClient() {
     if (data.date_from === data.date_to) return data.date_from;
     return data.date_from + " a " + data.date_to;
   }, [data]);
+
+  const currentYear = yearFromYmd(todayYmdInTz());
+  const yearOptions = useMemo(() => {
+    const years: number[] = [];
+    for (let y = currentYear; y >= currentYear - 4; y -= 1) years.push(y);
+    return years;
+  }, [currentYear]);
 
   const shiftWord = data && data.shift_count === 1 ? "turno" : "turnos";
 
@@ -256,30 +277,46 @@ export default function SalesPageClient() {
         <div className="min-w-0 flex-1">
           {sessionUser !== undefined ? (
             isAdmin ? (
-              <label
-                className="inline-flex items-center gap-2 text-sm font-semibold"
-                style={{ color: "var(--primary-800)" }}
-              >
-                Mes
-                <select
-                  value={selectedMonth}
-                  disabled={loading}
-                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  className="h-9 min-w-[7.5rem] cursor-pointer rounded-lg border-2 px-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[color:var(--primary-400)] disabled:cursor-not-allowed disabled:opacity-60"
-                  style={{
-                    borderColor: "var(--primary-400)",
-                    color: "var(--foreground)",
-                    backgroundColor:
-                      "color-mix(in srgb, var(--primary-600) 14%, var(--background))",
-                  }}
+              <div className="flex flex-wrap items-center gap-3">
+                <label
+                  className="inline-flex items-center gap-2 text-sm font-semibold"
+                  style={{ color: "var(--primary-800)" }}
                 >
-                  {MONTH_NAMES_ES.map((name, i) => (
-                    <option key={name} value={i + 1}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  Mes
+                  <select
+                    value={selectedMonth}
+                    disabled={loading}
+                    onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                    className={selectClass}
+                    style={selectStyle}
+                  >
+                    {MONTH_NAMES_ES.map((name, i) => (
+                      <option key={name} value={i + 1}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label
+                  className="inline-flex items-center gap-2 text-sm font-semibold"
+                  style={{ color: "var(--primary-800)" }}
+                >
+                  Año
+                  <select
+                    value={selectedYear}
+                    disabled={loading}
+                    onChange={(e) => setSelectedYear(Number(e.target.value))}
+                    className={selectClass}
+                    style={selectStyle}
+                  >
+                    {yearOptions.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             ) : (
               <DateFilterControls
                 mode="especifica"
